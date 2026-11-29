@@ -1,0 +1,78 @@
+[
+  {
+    "id": "book_shodash_granth",
+    "order": 1,
+    "isVisible": true,
+    "coverImageUrl": "images/shodash_granth.jpg",
+    "title": {
+      "hi": "षोडश ग्रंथ",
+      "gu": "ષોડશ ગ્રંથ",
+      "en": "Shodash Granth"
+    },
+    "subtitle": {
+      "hi": "महाप्रभु श्री वल्लभाचार्य विरचित १६ मौलिक ग्रंथ",
+      "gu": "મહાપ્રભુ શ્રી વલ્લભાચાર્ય રચિત ૧૬ મૌલિક ગ્રંથો",
+      "en": "16 Foundational Treatises by Shri Vallabhacharya"
+    },
+    "chapterCount": 18,
+    "chaptersUrl": "mock/books/book_shodash_granth.json",
+    "chapters": []
+  },
+  {
+    "id": "book_84_varta",
+    "order": 2,
+    "isVisible": true,
+    "coverImageUrl": "images/84_varta.jpg",
+    "title": {
+      "hi": "८४ वैष्णवन की वार्ता",
+      "gu": "૮૪ વૈષ્ણવોની વાર્તા",
+      "en": "84 Vaishnavan Ki Varta"
+    },
+    "subtitle": {
+      "hi": "महाप्रभु श्री वल्लभाचार्यजी के ८४ कृपापात्र भगवदीयों के चरित्र",
+      "gu": "મહાપ્રભુ શ્રી વલ્લભાચાર્યજીના ૮૪ કૃપાપાત્ર ભગવદીયોના ચરિત્ર",
+      "en": "Sacred Chronicles of the 84 Disciples of Shri Vallabhacharya"
+    },
+    "chapterCount": 84,
+    "chaptersUrl": "mock/books/book_84_varta.json",
+    "chapters": []
+  },
+  {
+    "id": "book_252_varta",
+    "order": 3,
+    "isVisible": true,
+    "coverImageUrl": "images/252_varta.jpg",
+    "title": {
+      "hi": "२५२ वैष्णवन की वार्ता",
+      "gu": "૨૫૨ વૈષ્ણવોની વાર્તા",
+      "en": "252 Vaishnavan Ki Varta"
+    },
+    "subtitle": {
+      "hi": "गोस्वामी श्री विट्ठलनाथजी (श्री गुसांईजी) के २५२ भगवदीयों के चरित्र",
+      "gu": "ગોસ્વામી શ્રી વિઠ્ઠલનાથજી (શ્રી ગુસાંઈજી)ના ૨૫૨ ભગવદીયોના ચરિત્ર",
+      "en": "Sacred Chronicles of the 252 Disciples of Shri Gusainji"
+    },
+    "chapterCount": 252,
+    "chaptersUrl": "mock/books/book_252_varta.json",
+    "chapters": []
+  },
+  {
+    "id": "book_shiksha_patra",
+    "order": 4,
+    "isVisible": true,
+    "coverImageUrl": "images/shiksha_patra.jpg",
+    "title": {
+      "hi": "शिक्षा पत्र",
+      "gu": "શિક્ષા પત્ર",
+      "en": "Shiksha Patra"
+    },
+    "subtitle": {
+      "hi": "श्री हरिराय महाप्रभुजी विरचित ४१ पावन शिक्षा पत्र",
+      "gu": "શ્રી હરિરાય મહાપ્રભુજી રચિત ૪૧ પાવન શિક્ષા પત્રો",
+      "en": "41 Epistles of Divine Guidance by Shri Hariray Mahaprabhu"
+    },
+    "chapterCount": 41,
+    "chaptersUrl": "mock/books/book_shiksha_patra.json",
+    "chapters": []
+  }
+]

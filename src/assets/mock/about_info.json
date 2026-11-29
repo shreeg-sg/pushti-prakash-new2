@@ -1,0 +1,21 @@
+{
+  "description": {
+  "hi": "पुष्टिप्रकाश प्रामाणिक ग्रंथों, स्तोत्रों और वचनामृतों के ऑफ़लाइन पठन व श्रवण (ऑडियो/TTS) के लिए एक बहु-भाषी डिजिटल मंच है।\nआपके अमूल्य सुझावों का सदैव स्वागत है।\n\nनोट: यदि आप अपनी संस्था, मंदिर या प्रकाशन के लिए अपनी स्वयं की थीम, लोगो और सामग्री के साथ इस ऐप का कस्टमाइज़्ड संस्करण (व्हाइट-लेबल) लेना चाहते हैं, तो कृपया संपर्क करें।",
+  "gu": "પુષ્ટિપ્રકાશ પ્રમાણભૂત ગ્રંથો, સ્તોત્રો અને વચનામૃતોના ઓફલાઇન વાંચન અને શ્રવણ (ઓડિયો/TTS) માટેનું બહુ-ભાષી ડિજિટલ મંચ છે.\nતમારા અમૂલ્ય સૂચનોનું હાર્દિક સ્વાગત છે.\n\nનોંધ: જો તમે તમારી સંસ્થા કે પ્રકાશન માટે તમારી પોતાની થીમ, લોગો અને સાહિત્ય સાથે આ એપની કસ્ટમાઇઝ્ડ કોપી (વ્હાઇટ-લેબલ) મેળવવા માંગતા હો, તો સંપર્ક કરી શકો છો.",
+  "mr": "पुष्टीप्रकाश हे प्रामाणिक ग्रंथ, स्तोत्रे आणि वचनामृतांच्या ऑफलाइन वाचन व श्रवणासाठी (ऑडिओ/TTS) एक बहु-भाषिक डिजिटल व्यासपीठ आहे.\nतुमच्या मौल्यवान सूचनांचे नेहमीच स्वागत आहे.\n\nटीप: तुमच्या संस्थेसाठी किंवा प्रकाशनासाठी स्वतःची थीम, लोगो आणि साहित्यासह या ॲपची कस्टमाइज्ड (व्हाईट-लेबल) आवृत्ती विकत घेण्यासाठी संपर्क साधा.",
+  "en": "PushtiPrakash is a multi-language, offline-first digital reading and audio (MP3/TTS) companion for authentic scriptures and sacred texts.\nYour valuable suggestions help us grow.\n\nNote: A white-label edition of this app is available for purchase, fully customizable with your own branding, theme, and content."
+},
+  "contactEmail": "support.shreeg@gmail.com",
+  "websiteUrl": "",
+  "feedback_links": {
+    "hi": "https://forms.gle/1SCLynKkPmAP5Zix9",
+    "gu": "https://forms.gle/1SCLynKkPmAP5Zix9",
+    "en": "https://forms.gle/1SCLynKkPmAP5Zix9"
+  },
+  "credits": {
+    "en": "Application developed by Sameer Gujarathi\nTippani according to Shrinathji Temple, Nathdwara",
+    "hi": "समीर गुजराती द्वारा विकसित एप्लिकेशन\nश्रीनाथजी मंदिर, नाथद्वारा के अनुसार टिप्पणी",
+    "gu": "સમીર ગુજરાતી દ્વારા વિકસિત એપ્લિકેશન\nશ્રીનાથજી મંદિર, નાથદ્વારા મુજબ ટીપ્પણી"
+  }
+
+}

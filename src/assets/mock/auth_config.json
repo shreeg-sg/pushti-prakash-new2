@@ -1,0 +1,29 @@
+{
+  "enabled": true,
+  "tenantId": "pushtiprakash",
+  "supabaseUrl": "https://oahvjzekvfzenuhnbhkt.supabase.co",
+  "supabaseAnonKey": "sb_publishable_KoF0DJ-aTsSdunlAMg4_Ag_Jk4e5y8s",
+  "inactivityExpiryDays": 30,
+  "requireUniqueId": false,
+  "uniqueIdSource": "supabase",
+  "uniqueIdJsonPath": "mock/pushtiprakash/uniqueId.json",
+  "uniqueIdLabel": {
+    "en": "Unique ID",
+    "hi": "यूनिक आईडी",
+    "gu": "યુનિક આઈડી"
+  },
+  "fields": {
+    "name": {
+      "required": true
+    },
+    "email": {
+      "required": true
+    },
+    "mobile": {
+      "required": false
+    },
+    "state": {
+      "required": false
+    }
+  }
+}

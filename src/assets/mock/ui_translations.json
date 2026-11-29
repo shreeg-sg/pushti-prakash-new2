@@ -1,0 +1,362 @@
+{
+  "welcome_title": {
+    "hi": "पुष्टिप्रकाश में आपका स्वागत है",
+    "gu": "પુષ્ટિપ્રકાશમાં આપનું સ્વાગત છે",
+    "en": "Welcome to PushtiPrakash"
+  },
+  "select_language_prompt": {
+    "hi": "कृपया अपनी पसंदीदा भाषा चुनें",
+    "gu": "કૃપા કરીને તમારી પસંદગીની ભાષા પસંદ કરો",
+    "en": "Please select your preferred language"
+  },
+  "continue_button": {
+    "hi": "आगे बढ़ें",
+    "gu": "આગળ વધો",
+    "en": "Continue"
+  },
+  "loading_preferences": {
+    "hi": "सेटिंग्स लोड हो रही हैं...",
+    "gu": "સેટિંગ્સ લોડ થઈ રહ્યા છે...",
+    "en": "Loading preferences..."
+  },
+  "nav_dashboard": {
+    "hi": "पुस्तकालय",
+    "gu": "પુસ્તકાલય",
+    "en": "Library"
+  },
+  "nav_bookmarks": {
+    "hi": "बुकमार्क",
+    "gu": "બુકમાર્ક્સ",
+    "en": "Bookmarks"
+  },
+  "nav_tippani": {
+    "hi": "टिप्पनी",
+    "gu": "ટિપ્પણી",
+    "en": "Tippani"
+  },
+  "nav_about": {
+    "hi": "हमारे बारे में",
+    "gu": "અમારા વિશે",
+    "en": "About Us"
+  },
+  "nav_books_header": {
+    "hi": "ग्रंथ एवं अध्याय",
+    "gu": "ગ્રંથો અને પ્રકરણો",
+    "en": "Books & Chapters"
+  },
+  "nav_logout": {
+    "hi": "लॉगआउट / खाता बदलें",
+    "gu": "લોગઆઉટ / ખાતું બદલો",
+    "en": "Switch Account / Logout"
+  },
+  "logout_confirm_title": {
+    "hi": "लॉगआउट",
+    "gu": "લોગઆઉટ",
+    "en": "Logout"
+  },
+  "logout_confirm_message": {
+    "hi": "क्या आप वाकई इस डिवाइस से लॉगआउट करना चाहते हैं?",
+    "gu": "શું તમે ખરેખર આ ઉપકરણમાંથી લોગઆઉટ કરવા માંગો છો?",
+    "en": "Are you sure you want to logout from this device?"
+  },
+  "ok_button": {
+    "hi": "ठीक है",
+    "gu": "બરાબર",
+    "en": "OK"
+  },
+  "cancel_button": {
+    "hi": "रद्द करें",
+    "gu": "રદ કરો",
+    "en": "Cancel"
+  },
+  "announcement_heading": {
+    "hi": "घोषणा",
+    "gu": "જાહેરાત",
+    "en": "Announcement"
+  },
+  "read_now": {
+    "hi": "अभी पढ़ें",
+    "gu": "હવે વાંચો",
+    "en": "Read Now"
+  },
+  "chapters_label": {
+    "hi": "अध्याय",
+    "gu": "પ્રકરણો",
+    "en": "Chapters"
+  },
+  "search_books_placeholder": {
+    "hi": "ग्रंथ / पुस्तकें खोजें...",
+    "gu": "ગ્રંથો / પુસ્તકો શોધો...",
+    "en": "Search books..."
+  },
+  "search_chapters_placeholder": {
+    "hi": "अध्याय खोजें...",
+    "gu": "પ્રકરણ શોધો...",
+    "en": "Search chapters by name or number..."
+  },
+  "no_matches_title": {
+    "hi": "कोई परिणाम नहीं मिला",
+    "gu": "કોઈ પરિણામ મળ્યું નથી",
+    "en": "No matches found"
+  },
+  "search_empty_hint": {
+    "hi": "कृपया किसी अन्य शब्द से खोजें।",
+    "gu": "કૃપા કરીને અન્ય શબ્દથી શોધો.",
+    "en": "Try searching with a different keyword."
+  },
+  "offline_title": {
+    "hi": "पुस्तकालय से कनेक्ट नहीं हो पा रहा है",
+    "gu": "પુસ્તકાલય સાથે કનેક્ટ થઈ શક્યું નથી",
+    "en": "Unable to Connect to Library"
+  },
+  "offline_hint": {
+    "hi": "कृपया अपना इंटरनेट कनेक्शन जांचें और पुनः प्रयास करें।",
+    "gu": "કૃપા કરીને તમારું ઇન્ટરનેટ કનેક્શન તપાસો અને ફરી પ્રયાસ કરો.",
+    "en": "Please check your internet connection and tap below to retry."
+  },
+  "retry_button": {
+    "hi": "पुनः प्रयास करें",
+    "gu": "ફરી પ્રયાસ કરો",
+    "en": "Tap to Retry"
+  },
+  "already_up_to_date": {
+    "hi": "पुस्तकालय पहले से ही अप टू डेट है",
+    "gu": "પુસ્તકાલય પહેલેથી જ અપ ટુ ડેટ છે",
+    "en": "Already up to date"
+  },
+  "library_updated": {
+    "hi": "पुस्तकालय सफलतापूर्वक अपडेट हो गया",
+    "gu": "પુસ્તકાલય સફળતાપૂર્વક અપડેટ થયું",
+    "en": "Library updated successfully"
+  },
+  "loading_text": {
+    "hi": "पाठ लोड हो रहा है...",
+    "gu": "પાઠ લોડ થઈ રહ્યો છે...",
+    "en": "Loading text..."
+  },
+  "chapter_unavailable": {
+    "hi": "यह अध्याय वर्तमान में उपलब्ध नहीं है।",
+    "gu": "આ પ્રકરણ હાલમાં ઉપલબ્ધ નથી.",
+    "en": "This chapter is currently unavailable."
+  },
+  "prev_chapter": {
+    "hi": "पिछला अध्याय",
+    "gu": "અગાઉનું પ્રકરણ",
+    "en": "Prev Chapter"
+  },
+  "next_chapter": {
+    "hi": "अगला अध्याय",
+    "gu": "આગળનું પ્રકરણ",
+    "en": "Next Chapter"
+  },
+  "audio_playing_recorded": {
+    "hi": "रिकॉर्डेड ऑडियो",
+    "gu": "રેકોર્ડ કરેલ ઓડિયો",
+    "en": "Recorded Audio"
+  },
+  "audio_playing_tts": {
+    "hi": "वाचन (TTS)",
+    "gu": "વાંચન (TTS)",
+    "en": "Text-to-Speech (TTS)"
+  },
+  "tts_line_label": {
+    "hi": "पंक्ति",
+    "gu": "પંક્તિ",
+    "en": "Line"
+  },
+  "bookmark_added": {
+    "hi": "बुकमार्क में जोड़ा गया",
+    "gu": "બુકમાર્ક્સમાં ઉમેર્યું",
+    "en": "Added to Bookmarks"
+  },
+  "bookmark_removed": {
+    "hi": "बुकमार्क से हटाया गया",
+    "gu": "બુકમાર્ક્સમાંથી દૂર કર્યું",
+    "en": "Removed from Bookmarks"
+  },
+  "empty_bookmarks": {
+    "hi": "अभी तक कोई अध्याय बुकमार्क नहीं किया गया है।",
+    "gu": "હજુ સુધી કોઈ પ્રકરણ બુકમાર્ક કરેલ નથી.",
+    "en": "No chapters bookmarked yet."
+  },
+  "settings_title": {
+    "hi": "सेटिंग्स",
+    "gu": "સેટિંગ્સ",
+    "en": "Settings"
+  },
+  "font_size_title": {
+    "hi": "फ़ॉन्ट आकार",
+    "gu": "ફોન્ટ સાઈઝ",
+    "en": "Font Size"
+  },
+  "font_small": {
+    "hi": "छोटा",
+    "gu": "નાનું",
+    "en": "Small"
+  },
+  "font_medium": {
+    "hi": "मध्यम",
+    "gu": "મધ્યમ",
+    "en": "Medium"
+  },
+  "font_large": {
+    "hi": "बड़ा",
+    "gu": "મોટું",
+    "en": "Large"
+  },
+  "double_tap_exit": {
+    "hi": "बाहर निकलने के लिए फिर से बैक दबाएं",
+    "gu": "બહાર નીકળવા માટે ફરીથી બેક દબાવો",
+    "en": "Press back again to exit"
+  },
+  "feedback_cta": {
+    "hi": "सुझाव / प्रतिक्रिया भेजें",
+    "gu": "પ્રતિભાવ મોકલો",
+    "en": "Submit Feedback"
+  },
+  "about_credits_heading": {
+    "hi": "आभार / श्रेय",
+    "gu": "આભાર / શ્રેય",
+    "en": "Credits"
+  },
+  "tippani_today": {
+    "hi": "आज",
+    "gu": "આજે",
+    "en": "Today"
+  },
+  "tippani_events_header": {
+    "hi": "उत्सव एवं सूचनाएँ",
+    "gu": "ઉત્સવો અને સૂચનાઓ",
+    "en": "Events & Notifications"
+  },
+  "tippani_no_events": {
+    "hi": "इस तिथि के लिए कोई कार्यक्रम या सूचना नहीं है।",
+    "gu": "આ તારીખ માટે કોઈ કાર્યક્રમ કે સૂચના નથી.",
+    "en": "No events or notifications for this date."
+  },
+  "paksha_shukla": {
+    "hi": "शुक्ल पक्ष",
+    "gu": "સુદ",
+    "en": "Shukla Paksha"
+  },
+  "paksha_krishna": {
+    "hi": "कृष्ण पक्ष",
+    "gu": "વદ",
+    "en": "Krishna Paksha"
+  },
+  "login_title": {
+    "hi": "आगे बढ़ने के लिए लॉगिन करें",
+    "gu": "આગળ વધવા માટે લોગિન કરો",
+    "en": "Sign In to Continue"
+  },
+  "login_subtitle": {
+    "hi": "इस डिवाइस पर एक बार का पंजीकरण",
+    "gu": "આ ઉપકરણ પર એક વખતની નોંધણી",
+    "en": "One-time registration on this device"
+  },
+  "login_name_label": {
+    "hi": "पूरा नाम",
+    "gu": "પૂરું નામ",
+    "en": "Full Name"
+  },
+  "login_name_placeholder": {
+    "hi": "अपना पूरा नाम दर्ज करें",
+    "gu": "તમારું પૂરું નામ દાખલ કરો",
+    "en": "Enter full name"
+  },
+  "login_email_label": {
+    "hi": "ईमेल पता",
+    "gu": "ઈમેલ સરનામું",
+    "en": "Email Address"
+  },
+  "login_email_placeholder": {
+    "hi": "name@example.com",
+    "gu": "name@example.com",
+    "en": "name@example.com"
+  },
+  "login_mobile_label": {
+    "hi": "मोबाइल नंबर",
+    "gu": "મોબાઇલ નંબર",
+    "en": "Mobile Number"
+  },
+  "login_mobile_placeholder": {
+    "hi": "6 से 15 अंकों का मोबाइल नंबर",
+    "gu": "6 થી 15 અંકનો મોબાઇલ નંબર",
+    "en": "6 to 15 digit mobile number"
+  },
+  "login_state_label": {
+    "hi": "राज्य",
+    "gu": "રાજ્ય",
+    "en": "State"
+  },
+  "login_state_placeholder": {
+    "hi": "अपना राज्य चुनें",
+    "gu": "તમારું રાજ્ય પસંદ કરો",
+    "en": "Select your state"
+  },
+  "login_unique_id_label": {
+    "hi": "रोल नंबर / यूनिक आईडी",
+    "gu": "રોલ નંબર / યુનિક આઈડી",
+    "en": "Roll Number / Unique ID"
+  },
+  "login_unique_id_placeholder": {
+    "hi": "यूनिक आईडी दर्ज करें",
+    "gu": "યુનિક આઈડી દાખલ કરો",
+    "en": "Enter Unique ID"
+  },
+  "login_submit_button": {
+    "hi": "लॉगिन करें और आगे बढ़ें",
+    "gu": "લોગિન કરો અને આગળ વધો",
+    "en": "Login & Continue"
+  },
+  "login_other_device_title": {
+    "hi": "सक्रिय सत्र मिला",
+    "gu": "સક્રિય સત્ર મળ્યું",
+    "en": "Active Session Found"
+  },
+  "login_other_device_message": {
+    "hi": "अन्य उपकरणों पर आपका लॉगिन सत्र समाप्त हो जाएगा।",
+    "gu": "અન્ય ઉપકરણો પર તમારું લોગિન સત્ર સમાપ્ત થઈ જશે.",
+    "en": "Your login session will terminate on other devices."
+  },
+  "login_err_name": {
+    "hi": "कृपया अपना पूरा नाम दर्ज करें।",
+    "gu": "કૃપા કરીને તમારું પૂરું નામ દાખલ કરો.",
+    "en": "Please enter your full name."
+  },
+  "login_err_name_max": {
+    "hi": "पूरा नाम 120 अक्षरों से अधिक नहीं हो सकता।",
+    "gu": "પૂરું નામ 120 અક્ષરોથી વધુ ન હોઈ શકે.",
+    "en": "Full name must be 120 characters or less."
+  },
+  "login_err_email": {
+    "hi": "कृपया एक मान्य ईमेल पता दर्ज करें।",
+    "gu": "કૃપા કરીને માન્ય ઈમેલ સરનામું દાખલ કરો.",
+    "en": "Please enter a valid email address."
+  },
+  "login_err_mobile": {
+    "hi": "कृपया 6 से 15 अंकों का मान्य मोबाइल नंबर दर्ज करें।",
+    "gu": "કૃપા કરીને 6 થી 15 અંકનો માન્ય મોબાઇલ નંબર દાખલ કરો.",
+    "en": "Please enter a valid 6 to 15 digit mobile number."
+  },
+  "login_err_state": {
+    "hi": "कृपया अपना राज्य चुनें।",
+    "gu": "કૃપા કરીને તમારું રાજ્ય પસંદ કરો.",
+    "en": "Please select your state."
+  },
+  "login_err_unique_id_required": {
+    "hi": "कृपया अपना यूनिक आईडी दर्ज करें।",
+    "gu": "કૃપા કરીને તમારું યુનિક આઈડી દાખલ કરો.",
+    "en": "Please enter your Unique ID."
+  },
+  "login_err_invalid_unique_id": {
+    "hi": "अमान्य यूनिक आईडी या ईमेल। कृपया अपनी संस्था से संपर्क करें।",
+    "gu": "અમાન્ય યુનિક આઈડી અથવા ઈમેલ. કૃપા કરીને તમારી સંસ્થા સાથે ચકાસો.",
+    "en": "Invalid Unique ID or Email. Please verify with your organization."
+  },
+  "login_err_network": {
+    "hi": "सर्वर से संपर्क नहीं हो पा रहा है। कृपया इंटरनेट जांचें और पुनः प्रयास करें।",
+    "gu": "સર્વર સાથે સંપર્ક થઈ શક્યો નથી. કૃપા કરીને ઇન્ટરનેટ તપાસો અને ફરી પ્રયાસ કરો.",
+    "en": "Unable to reach server. Please check your internet connection and try again."
+  }
+}
