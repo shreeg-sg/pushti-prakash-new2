@@ -54,6 +54,18 @@ import { SecurityUtil } from '../../core/utils/security.util';
               <p class="about-description">{{ vm.description }}</p>
             </div>
 
+            <!-- Optional Credits Section (Shown only if about_info.credits is provided) -->
+            <div class="about-credits-box" *ngIf="vm.creditsText || vm.creditsList.length > 0">
+              <h2 class="about-credits-heading">{{ vm.creditsHeading }}</h2>
+              <p class="about-credits-text" *ngIf="vm.creditsText">{{ vm.creditsText }}</p>
+              <div class="about-credits-list" *ngIf="vm.creditsList.length > 0">
+                <div class="credit-row" *ngFor="let item of vm.creditsList">
+                  <span class="credit-role" *ngIf="item.role">{{ item.role }}</span>
+                  <span class="credit-name">{{ item.name }}</span>
+                </div>
+              </div>
+            </div>
+
             <!-- Compact Contact Pill Links -->
             <div class="contact-links" *ngIf="vm.safeMailtoHref || vm.safeWebsiteUrl">
               <a *ngIf="vm.safeMailtoHref" [href]="vm.safeMailtoHref" class="contact-pill-link">
@@ -193,6 +205,60 @@ import { SecurityUtil } from '../../core/utils/security.util';
       white-space: pre-line;
     }
 
+    .about-credits-box {
+      background: rgba(var(--ion-color-primary-rgb), 0.04);
+      border: 1px solid rgba(var(--ion-color-primary-rgb), 0.12);
+      border-radius: 14px;
+      padding: 12px 14px;
+      margin: 0 auto 16px;
+      max-width: 520px;
+      text-align: center;
+    }
+
+    .about-credits-heading {
+      font-size: 0.78rem;
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: 0.6px;
+      color: var(--ion-color-primary);
+      margin: 0 0 8px 0;
+    }
+
+    .about-credits-text {
+      font-size: 0.83rem;
+      line-height: 1.55;
+      color: var(--ion-text-color, #2c1810);
+      opacity: 0.9;
+      margin: 0;
+      white-space: pre-line;
+    }
+
+    .about-credits-list {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .credit-row {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 1px;
+      padding-top: 4px;
+    }
+
+    .credit-role {
+      font-size: 0.72rem;
+      font-weight: 700;
+      color: var(--ion-color-medium, #6e4f42);
+    }
+
+    .credit-name {
+      font-size: 0.85rem;
+      font-weight: 600;
+      color: var(--ion-text-color, #2c1810);
+    }
+
     .contact-links {
       display: flex;
       flex-direction: column;
@@ -277,12 +343,37 @@ export class AboutPage {
       const rawFeedback = this.dataService.localizeField(cfg.about_info?.feedback_links, lang);
       const safeFeedbackUrl = SecurityUtil.sanitizeExternalUrl(rawFeedback);
 
+      const rawCredits = cfg.about_info?.credits;
+      let creditsText = '';
+      const creditsList: Array<{ role?: string; name: string }> = [];
+
+      if (typeof rawCredits === 'string') {
+        creditsText = rawCredits.trim();
+      } else if (Array.isArray(rawCredits)) {
+        for (const entry of rawCredits) {
+          if (typeof entry === 'string' && entry.trim()) {
+            creditsList.push({ name: entry.trim() });
+          } else if (entry && typeof entry === 'object') {
+            const roleStr = this.dataService.localizeFlexibleField(entry.role ?? entry.title, lang);
+            const nameStr = this.dataService.localizeFlexibleField(entry.name, lang);
+            if (nameStr || roleStr) {
+              creditsList.push({ role: nameStr ? roleStr || undefined : undefined, name: nameStr || roleStr });
+            }
+          }
+        }
+      } else if (rawCredits && typeof rawCredits === 'object') {
+        creditsText = this.dataService.localizeField(rawCredits, lang).trim();
+      }
+
       return {
         logoUrl: this.dataService.resolveMediaUrl(cfg.app_identity.logoUrl),
         appName:
           this.dataService.localizeField(cfg.app_identity.appName, lang) ||
           cfg.app_identity.defaultAppName,
         description: this.dataService.localizeField(cfg.about_info?.description, lang),
+        creditsHeading: uiText['about_credits_heading'] || 'Credits',
+        creditsText,
+        creditsList,
         contactEmail: rawEmail,
         safeMailtoHref,
         safeWebsiteUrl,
