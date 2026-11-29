@@ -12,6 +12,8 @@ import {
   IonItem,
   IonLabel,
   IonInput,
+  IonSelect,
+  IonSelectOption,
   IonButton,
   IonIcon,
   IonSpinner,
@@ -49,6 +51,8 @@ import { AppIdentity, AuthConfig } from '../../core/models/app-config.model';
     IonItem,
     IonLabel,
     IonInput,
+    IonSelect,
+    IonSelectOption,
     IonButton,
     IonIcon,
     IonSpinner
@@ -69,11 +73,70 @@ export class LoginComponent implements OnInit, OnDestroy {
   public authConfig: AuthConfig | null = null;
   public selectedLang = 'en';
 
+  public readonly MAX_NAME_LENGTH = this.authService.MAX_NAME_LENGTH;
+  public readonly MAX_EMAIL_LENGTH = this.authService.MAX_EMAIL_LENGTH;
+  public readonly MAX_MOBILE_LENGTH = this.authService.MAX_MOBILE_LENGTH;
+  public readonly MAX_UNIQUE_ID_LENGTH = this.authService.MAX_UNIQUE_ID_LENGTH;
+
+  public readonly stateOptions: string[] = [
+    'Andhra Pradesh',
+    'Arunachal Pradesh',
+    'Assam',
+    'Bihar',
+    'Chhattisgarh',
+    'Goa',
+    'Gujarat',
+    'Haryana',
+    'Himachal Pradesh',
+    'Jharkhand',
+    'Karnataka',
+    'Kerala',
+    'Madhya Pradesh',
+    'Maharashtra',
+    'Manipur',
+    'Meghalaya',
+    'Mizoram',
+    'Nagaland',
+    'Odisha',
+    'Punjab',
+    'Rajasthan',
+    'Sikkim',
+    'Tamil Nadu',
+    'Telangana',
+    'Tripura',
+    'Uttar Pradesh',
+    'Uttarakhand',
+    'West Bengal',
+    'Andaman and Nicobar Islands',
+    'Chandigarh',
+    'Dadra and Nagar Haveli and Daman and Diu',
+    'Delhi',
+    'Jammu and Kashmir',
+    'Ladakh',
+    'Lakshadweep',
+    'Puducherry',
+    'Outside India / Other'
+  ];
+
   public name = '';
   public email = '';
   public mobile = '';
   public state = '';
   public uniqueId = '';
+
+  public fieldErrors: {
+    name: string;
+    email: string;
+    mobile: string;
+    state: string;
+    uniqueId: string;
+  } = {
+    name: '',
+    email: '',
+    mobile: '',
+    state: '',
+    uniqueId: ''
+  };
 
   public isSubmitting = false;
   public errorMessage = '';
@@ -121,44 +184,99 @@ export class LoginComponent implements OnInit, OnDestroy {
     return uiText?.['login_unique_id_label'] || 'Roll Number / Unique ID';
   }
 
+  public clearFieldError(field: 'name' | 'email' | 'mobile' | 'state' | 'uniqueId'): void {
+    this.fieldErrors[field] = '';
+    this.errorMessage = '';
+  }
+
+  public validateField(
+    field: 'name' | 'email' | 'mobile' | 'state' | 'uniqueId',
+    uiText: Record<string, string> | null
+  ): boolean {
+    if (field === 'name') {
+      const cleanName = this.name.trim();
+      if (!cleanName) {
+        this.fieldErrors.name = uiText?.['login_err_name'] || 'Please enter your full name.';
+        return false;
+      }
+      if (cleanName.length > this.MAX_NAME_LENGTH) {
+        this.fieldErrors.name =
+          uiText?.['login_err_name_max'] || `Full name must be ${this.MAX_NAME_LENGTH} characters or less.`;
+        return false;
+      }
+      this.fieldErrors.name = '';
+      return true;
+    }
+
+    if (field === 'email') {
+      const cleanEmail = this.email.trim();
+      if (!this.authService.isValidEmail(cleanEmail)) {
+        this.fieldErrors.email = uiText?.['login_err_email'] || 'Please enter a valid email address.';
+        return false;
+      }
+      this.fieldErrors.email = '';
+      return true;
+    }
+
+    if (field === 'mobile') {
+      const cleanMobile = this.mobile.trim();
+      if (!this.authService.isValidMobile(cleanMobile)) {
+        this.fieldErrors.mobile =
+          uiText?.['login_err_mobile'] || 'Please enter a valid 6 to 15 digit mobile number.';
+        return false;
+      }
+      this.fieldErrors.mobile = '';
+      return true;
+    }
+
+    if (field === 'state') {
+      const cleanState = this.state.trim();
+      if (!cleanState) {
+        this.fieldErrors.state = uiText?.['login_err_state'] || 'Please select your state.';
+        return false;
+      }
+      this.fieldErrors.state = '';
+      return true;
+    }
+
+    if (field === 'uniqueId') {
+      const cleanUniqueId = this.uniqueId.trim();
+      if (!cleanUniqueId || cleanUniqueId.length > this.MAX_UNIQUE_ID_LENGTH) {
+        this.fieldErrors.uniqueId =
+          uiText?.['login_err_unique_id_required'] || `Please enter ${this.getUniqueIdLabel(uiText)}.`;
+        return false;
+      }
+      this.fieldErrors.uniqueId = '';
+      return true;
+    }
+
+    return true;
+  }
+
   public async onSubmit(uiText: Record<string, string> | null): Promise<void> {
     this.errorMessage = '';
-
-    const cleanEmail = this.email.trim();
-    const cleanUniqueId = this.uniqueId.trim();
+    this.fieldErrors = { name: '', email: '', mobile: '', state: '', uniqueId: '' };
 
     if (this.requireUniqueId) {
       // College / Org mode: ONLY Unique ID and Email are captured and mandatory
-      if (!cleanUniqueId) {
-        this.errorMessage =
-          uiText?.['login_err_unique_id_required'] || `Please enter ${this.getUniqueIdLabel(uiText)}.`;
-        return;
-      }
-      if (!this.authService.isValidEmail(cleanEmail)) {
-        this.errorMessage = uiText?.['login_err_email'] || 'Please enter a valid email address.';
+      const uidOk = this.validateField('uniqueId', uiText);
+      const emailOk = this.validateField('email', uiText);
+      if (!uidOk || !emailOk) {
+        this.errorMessage = this.fieldErrors.uniqueId || this.fieldErrors.email;
         return;
       }
     } else {
-      // Temple / Open mode: Name, Email, Mobile, State are mandatory; Unique ID is hidden
-      const cleanName = this.name.trim();
-      const cleanMobile = this.mobile.trim();
-      const cleanState = this.state.trim();
-
-      if (!cleanName) {
-        this.errorMessage = uiText?.['login_err_name'] || 'Please enter your full name.';
-        return;
-      }
-      if (!this.authService.isValidEmail(cleanEmail)) {
-        this.errorMessage = uiText?.['login_err_email'] || 'Please enter a valid email address.';
-        return;
-      }
-      if (!this.authService.isValidMobile(cleanMobile)) {
+      // Temple / Open mode: Name (max 120), Email, Mobile (6-15 digits), State (dropdown)
+      const nameOk = this.validateField('name', uiText);
+      const emailOk = this.validateField('email', uiText);
+      const mobileOk = this.validateField('mobile', uiText);
+      const stateOk = this.validateField('state', uiText);
+      if (!nameOk || !emailOk || !mobileOk || !stateOk) {
         this.errorMessage =
-          uiText?.['login_err_mobile'] || 'Please enter a valid 10 to 15 digit mobile number.';
-        return;
-      }
-      if (!cleanState) {
-        this.errorMessage = uiText?.['login_err_state'] || 'Please enter your state.';
+          this.fieldErrors.name ||
+          this.fieldErrors.email ||
+          this.fieldErrors.mobile ||
+          this.fieldErrors.state;
         return;
       }
     }
