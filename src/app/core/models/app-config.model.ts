@@ -48,11 +48,18 @@ export interface UiTranslations {
   [uiKey: string]: LocalizedStringMap;
 }
 
+export interface AboutCreditItem {
+  title?: LocalizedStringMap | string;
+  role?: LocalizedStringMap | string;
+  name?: LocalizedStringMap | string;
+}
+
 export interface AboutInfo {
   description: LocalizedStringMap;
   contactEmail?: string;
   websiteUrl?: string;
   feedback_links?: LocalizedStringMap;
+  credits?: LocalizedStringMap | string | Array<AboutCreditItem | string>;
 }
 
 export interface Chapter {
