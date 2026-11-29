@@ -42,7 +42,7 @@ import { AppIdentity, SupportedLanguage } from '../../core/models/app-config.mod
         <!-- 1. Loading State while Remote Config Resolves on Slow Connections -->
         <div class="onboarding-loading-box" *ngIf="isLoadingConfig && !(identity$ | async)">
           <ion-spinner name="crescent" color="primary" class="loading-spinner"></ion-spinner>
-          <p class="loading-text">Loading preferences...</p>
+          <p class="loading-text">{{ (uiText$ | async)?.['loading_preferences'] || 'Loading preferences...' }}</p>
         </div>
 
         <!-- 2. Interactive Language Selection Card -->
