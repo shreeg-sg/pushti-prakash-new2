@@ -29,6 +29,7 @@ import { SecurityUtil } from '../utils/security.util';
 export interface ActiveBannerView {
   id: string;
   order?: number;
+  isDefault?: boolean;
   messageHtml: string;
   isNew: boolean;
   targetBookId?: string;
@@ -224,9 +225,11 @@ export class DataService implements OnDestroy {
           }
         }
         const orderNum = Number(item.order);
+        const isDefaultFlag = item.isDefault === true || item.date === 'default';
         results.push({
           id: item.id ? String(item.id) : `banner_${counter++}`,
           order: Number.isFinite(orderNum) ? orderNum : 999,
+          isDefault: isDefaultFlag,
           messageHtml: safeMsgHtml,
           isNew: item.isNew === true,
           targetBookId: cleanBookId,
@@ -237,7 +240,11 @@ export class DataService implements OnDestroy {
       }
     }
 
-    return results.sort((a, b) => (a.order ?? 999) - (b.order ?? 999));
+    return results.sort((a, b) => {
+      if (a.isDefault && !b.isDefault) return -1;
+      if (!a.isDefault && b.isDefault) return 1;
+      return (a.order ?? 999) - (b.order ?? 999);
+    });
   }
 
   /**
