@@ -54,6 +54,12 @@ export class AuthService {
   private router = inject(Router);
   private dataService = inject(DataService);
 
+  public readonly MAX_NAME_LENGTH = 120;
+  public readonly MAX_EMAIL_LENGTH = 120;
+  public readonly MAX_MOBILE_LENGTH = 15;
+  public readonly MAX_STATE_LENGTH = 80;
+  public readonly MAX_UNIQUE_ID_LENGTH = 80;
+
   private readonly PREFIX = `wl_${environment.clientKey}_`;
   private readonly SESSION_KEY = `${this.PREFIX}auth_session`;
   private readonly DEVICE_ID_KEY = `${this.PREFIX}device_id`;
@@ -247,7 +253,7 @@ export class AuthService {
     }
 
     if (requireUniqueId) {
-      if (!cleanUniqueId) {
+      if (!cleanUniqueId || cleanUniqueId.length > this.MAX_UNIQUE_ID_LENGTH) {
         return { success: false, errorCode: 'UNIQUE_ID_REQUIRED', message: 'Unique ID is required.' };
       }
 
@@ -262,7 +268,13 @@ export class AuthService {
         }
       }
     } else {
-      if (!cleanName || !this.isValidMobile(cleanMobile || '') || !cleanState) {
+      if (
+        !cleanName ||
+        cleanName.length > this.MAX_NAME_LENGTH ||
+        !this.isValidMobile(cleanMobile || '') ||
+        !cleanState ||
+        cleanState.length > this.MAX_STATE_LENGTH
+      ) {
         return { success: false, errorCode: 'INVALID_INPUT', message: 'Please fill all required fields with valid details.' };
       }
     }
@@ -524,12 +536,16 @@ export class AuthService {
   }
 
   public isValidEmail(email: string): boolean {
-    return /^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}$/.test((email || '').trim());
+    const trimmed = (email || '').trim();
+    if (!trimmed || trimmed.length > this.MAX_EMAIL_LENGTH) return false;
+    return /^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}$/.test(trimmed);
   }
 
   public isValidMobile(mobile: string): boolean {
-    const digits = (mobile || '').replace(/\D/g, '');
-    return digits.length >= 10 && digits.length <= 15;
+    const raw = (mobile || '').trim();
+    if (!raw || !/^[+]?[0-9\s-]{6,20}$/.test(raw)) return false;
+    const digits = raw.replace(/\D/g, '');
+    return digits.length >= 6 && digits.length <= 15;
   }
 
   private generateDeviceId(): string {
