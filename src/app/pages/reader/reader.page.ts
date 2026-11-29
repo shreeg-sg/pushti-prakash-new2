@@ -613,7 +613,8 @@ export class ReaderPage implements OnInit, OnDestroy {
 
     let chunkCursor = 0;
     this.paragraphChunkRanges = rawParagraphs.map(p => {
-      const chunksInPara = p
+      const plainPara = this.ttsService.stripHtmlForTts(p);
+      const chunksInPara = plainPara
         .replace(/([।॥.!?])\s+/g, '$1\n')
         .split(/\n+/g)
         .map(s => s.trim())
