@@ -17,39 +17,51 @@
       <ion-card-content>
         <form (ngSubmit)="onSubmit(uiText)" novalidate>
           <!-- Unique ID Field: Shown ONLY when requireUniqueId is true -->
-          <ion-item class="login-field" lines="none" *ngIf="requireUniqueId">
-            <ion-icon name="id-card-outline" slot="start" class="field-icon"></ion-icon>
-            <ion-label position="stacked">
-              {{ getUniqueIdLabel(uiText) }} *
-            </ion-label>
-            <ion-input
-              type="text"
-              name="uniqueId"
-              [(ngModel)]="uniqueId"
-              [disabled]="isSubmitting"
-              placeholder="Enter Unique ID"
-              required>
-            </ion-input>
-          </ion-item>
+          <ng-container *ngIf="requireUniqueId">
+            <ion-item class="login-field" lines="none">
+              <ion-icon name="id-card-outline" slot="start" class="field-icon"></ion-icon>
+              <ion-label position="stacked">
+                {{ getUniqueIdLabel(uiText) }} *
+              </ion-label>
+              <ion-input
+                type="text"
+                name="uniqueId"
+                [(ngModel)]="uniqueId"
+                [maxlength]="MAX_UNIQUE_ID_LENGTH"
+                [disabled]="isSubmitting"
+                [placeholder]="uiText?.['login_unique_id_placeholder'] || 'Enter Unique ID'"
+                (ionInput)="clearFieldError('uniqueId')"
+                (ionBlur)="validateField('uniqueId', uiText)"
+                required>
+              </ion-input>
+            </ion-item>
+            <div class="field-error-text" *ngIf="fieldErrors.uniqueId">{{ fieldErrors.uniqueId }}</div>
+          </ng-container>
 
-          <!-- Full Name: Shown ONLY in open/Temple mode (requireUniqueId = false) -->
-          <ion-item class="login-field" lines="none" *ngIf="!requireUniqueId">
-            <ion-icon name="person-outline" slot="start" class="field-icon"></ion-icon>
-            <ion-label position="stacked">
-              {{ uiText?.['login_name_label'] || 'Full Name' }} *
-            </ion-label>
-            <ion-input
-              type="text"
-              name="name"
-              [(ngModel)]="name"
-              [disabled]="isSubmitting"
-              autocomplete="name"
-              placeholder="Enter full name"
-              required>
-            </ion-input>
-          </ion-item>
+          <!-- Full Name: Shown ONLY in open/Temple mode (requireUniqueId = false), max 120 chars (DB limit) -->
+          <ng-container *ngIf="!requireUniqueId">
+            <ion-item class="login-field" lines="none">
+              <ion-icon name="person-outline" slot="start" class="field-icon"></ion-icon>
+              <ion-label position="stacked">
+                {{ uiText?.['login_name_label'] || 'Full Name' }} *
+              </ion-label>
+              <ion-input
+                type="text"
+                name="name"
+                [(ngModel)]="name"
+                [maxlength]="MAX_NAME_LENGTH"
+                [disabled]="isSubmitting"
+                autocomplete="name"
+                [placeholder]="uiText?.['login_name_placeholder'] || 'Enter full name'"
+                (ionInput)="clearFieldError('name')"
+                (ionBlur)="validateField('name', uiText)"
+                required>
+              </ion-input>
+            </ion-item>
+            <div class="field-error-text" *ngIf="fieldErrors.name">{{ fieldErrors.name }}</div>
+          </ng-container>
 
-          <!-- Email Address: Always mandatory (paired with Unique ID when requireUniqueId = true) -->
+          <!-- Email Address: Always mandatory -->
           <ion-item class="login-field" lines="none">
             <ion-icon name="mail-outline" slot="start" class="field-icon"></ion-icon>
             <ion-label position="stacked">
@@ -59,47 +71,66 @@
               type="email"
               name="email"
               [(ngModel)]="email"
+              [maxlength]="MAX_EMAIL_LENGTH"
               [disabled]="isSubmitting"
               autocomplete="email"
               inputmode="email"
-              placeholder="name@example.com"
+              [placeholder]="uiText?.['login_email_placeholder'] || 'name@example.com'"
+              (ionInput)="clearFieldError('email')"
+              (ionBlur)="validateField('email', uiText)"
               required>
             </ion-input>
           </ion-item>
+          <div class="field-error-text" *ngIf="fieldErrors.email">{{ fieldErrors.email }}</div>
 
-          <!-- Mobile Number: Shown ONLY in open/Temple mode (requireUniqueId = false) -->
-          <ion-item class="login-field" lines="none" *ngIf="!requireUniqueId">
-            <ion-icon name="call-outline" slot="start" class="field-icon"></ion-icon>
-            <ion-label position="stacked">
-              {{ uiText?.['login_mobile_label'] || 'Mobile Number' }} *
-            </ion-label>
-            <ion-input
-              type="tel"
-              name="mobile"
-              [(ngModel)]="mobile"
-              [disabled]="isSubmitting"
-              autocomplete="tel"
-              inputmode="tel"
-              placeholder="10-digit mobile number"
-              required>
-            </ion-input>
-          </ion-item>
+          <!-- Mobile Number (6-15 digits): Shown ONLY in open/Temple mode -->
+          <ng-container *ngIf="!requireUniqueId">
+            <ion-item class="login-field" lines="none">
+              <ion-icon name="call-outline" slot="start" class="field-icon"></ion-icon>
+              <ion-label position="stacked">
+                {{ uiText?.['login_mobile_label'] || 'Mobile Number' }} *
+              </ion-label>
+              <ion-input
+                type="tel"
+                name="mobile"
+                [(ngModel)]="mobile"
+                [maxlength]="MAX_MOBILE_LENGTH"
+                [disabled]="isSubmitting"
+                autocomplete="tel"
+                inputmode="tel"
+                [placeholder]="uiText?.['login_mobile_placeholder'] || '6 to 15 digit mobile number'"
+                (ionInput)="clearFieldError('mobile')"
+                (ionBlur)="validateField('mobile', uiText)"
+                required>
+              </ion-input>
+            </ion-item>
+            <div class="field-error-text" *ngIf="fieldErrors.mobile">{{ fieldErrors.mobile }}</div>
+          </ng-container>
 
-          <!-- State: Shown ONLY in open/Temple mode (requireUniqueId = false) -->
-          <ion-item class="login-field" lines="none" *ngIf="!requireUniqueId">
-            <ion-icon name="location-outline" slot="start" class="field-icon"></ion-icon>
-            <ion-label position="stacked">
-              {{ uiText?.['login_state_label'] || 'State' }} *
-            </ion-label>
-            <ion-input
-              type="text"
-              name="state"
-              [(ngModel)]="state"
-              [disabled]="isSubmitting"
-              placeholder="e.g. Maharashtra / Gujarat"
-              required>
-            </ion-input>
-          </ion-item>
+          <!-- State Dropdown: Shown ONLY in open/Temple mode -->
+          <ng-container *ngIf="!requireUniqueId">
+            <ion-item class="login-field" lines="none">
+              <ion-icon name="location-outline" slot="start" class="field-icon"></ion-icon>
+              <ion-label position="stacked">
+                {{ uiText?.['login_state_label'] || 'State' }} *
+              </ion-label>
+              <ion-select
+                name="state"
+                [(ngModel)]="state"
+                interface="alert"
+                [disabled]="isSubmitting"
+                [placeholder]="uiText?.['login_state_placeholder'] || 'Select your state'"
+                [okText]="uiText?.['ok_button'] || 'OK'"
+                [cancelText]="uiText?.['cancel_button'] || 'Cancel'"
+                (ionChange)="clearFieldError('state')"
+                (ionBlur)="validateField('state', uiText)">
+                <ion-select-option *ngFor="let st of stateOptions" [value]="st">
+                  {{ st }}
+                </ion-select-option>
+              </ion-select>
+            </ion-item>
+            <div class="field-error-text" *ngIf="fieldErrors.state">{{ fieldErrors.state }}</div>
+          </ng-container>
 
           <div class="error-banner" *ngIf="errorMessage">
             {{ errorMessage }}
