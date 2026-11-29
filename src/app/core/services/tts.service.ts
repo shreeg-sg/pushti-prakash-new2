@@ -527,8 +527,36 @@ export class TtsService implements OnDestroy {
     }
   }
 
+  /**
+   * Strips HTML formatting tags (<b>, <strong>, <i>, <span>, <br>, etc.) and decodes HTML entities
+   * so TTS speaks only clean plain text while the Reader displays formatted HTML.
+   */
+  public stripHtmlForTts(raw: string): string {
+    if (!raw || typeof raw !== 'string') return '';
+    const withBreaks = raw
+      .replace(/<br\s*\/?>/gi, '\n')
+      .replace(/<\/(p|div|li|h[1-6])>/gi, '\n');
+
+    if (typeof DOMParser !== 'undefined') {
+      try {
+        const doc = new DOMParser().parseFromString(withBreaks, 'text/html');
+        return (doc.body.textContent || '').replace(/\u00A0/g, ' ');
+      } catch {}
+    }
+
+    return withBreaks
+      .replace(/<[^>]*>/g, '')
+      .replace(/&nbsp;/gi, ' ')
+      .replace(/&amp;/gi, '&')
+      .replace(/&quot;/gi, '"')
+      .replace(/&#39;|&apos;/gi, "'")
+      .replace(/&lt;/gi, '<')
+      .replace(/&gt;/gi, '>');
+  }
+
   private splitTranscriptIntoChunks(transcript: string): string[] {
-    return transcript
+    const plainText = this.stripHtmlForTts(transcript);
+    return plainText
       .replace(/([।॥.!?])\s+/g, '$1\n')
       .split(/\n+/g)
       .map(s => s.trim())
