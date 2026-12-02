@@ -80,7 +80,7 @@ import { SecurityUtil } from '../../core/utils/security.util';
       <!-- Borderless Branded Loader while resolving book chapters on deep link (Max 10s Timeout) -->
       <app-branded-loader
         *ngIf="isResolvingBook"
-        [message]="(uiText$ | async)?.['loading_text'] || 'Loading sacred text...'">
+        [message]="(uiText$ | async)?.['loading_text'] || 'Loading...'">
       </app-branded-loader>
 
       <!-- Offline / Timeout Error when book chapters fail to load on deep link -->
@@ -126,7 +126,7 @@ import { SecurityUtil } from '../../core/utils/security.util';
         <!-- Borderless Branded Loader (Max 10s Timeout) -->
         <app-branded-loader
           *ngIf="isLoadingTranscript"
-          [message]="(uiText$ | async)?.['loading_text'] || 'Loading sacred text...'">
+          [message]="(uiText$ | async)?.['loading_text'] || 'Loading...'">
         </app-branded-loader>
 
         <!-- Offline / Timeout Error State with Retry -->
