@@ -24,12 +24,14 @@ import {
   playSkipForwardOutline,
   speedometerOutline,
   refreshOutline,
-  homeOutline
+  homeOutline,
+  cloudOfflineOutline
 } from 'ionicons/icons';
 import { Observable, Subscription, combineLatest, firstValueFrom } from 'rxjs';
 import { switchMap, map } from 'rxjs/operators';
 
 import { HeaderComponent } from '../../layout/header.component';
+import { BrandedLoaderComponent } from '../../layout/branded-loader.component';
 import { DataService } from '../../core/services/data.service';
 import { StorageService } from '../../core/services/storage.service';
 import { TtsService, PlayerState } from '../../core/services/tts.service';
@@ -42,6 +44,7 @@ import { SecurityUtil } from '../../core/utils/security.util';
   imports: [
     CommonModule,
     HeaderComponent,
+    BrandedLoaderComponent,
     IonContent,
     IonButton,
     IonIcon,
@@ -74,8 +77,25 @@ import { SecurityUtil } from '../../core/utils/security.util';
         aria-hidden="true">
       </div>
 
-      <!-- Graceful fallback when book/chapter is hidden or invalid -->
-      <div class="transcript-error" *ngIf="isChapterUnavailable">
+      <!-- Borderless Branded Loader while resolving book chapters on deep link (Max 10s Timeout) -->
+      <app-branded-loader
+        *ngIf="isResolvingBook"
+        [message]="(uiText$ | async)?.['loading_text'] || 'Loading sacred text...'">
+      </app-branded-loader>
+
+      <!-- Offline / Timeout Error when book chapters fail to load on deep link -->
+      <div class="transcript-error" *ngIf="!isResolvingBook && bookLoadFailed">
+        <ion-icon name="cloud-offline-outline" class="offline-error-icon"></ion-icon>
+        <p class="error-title">{{ (uiText$ | async)?.['offline_title'] || 'No Internet Connection' }}</p>
+        <p class="error-msg">{{ (uiText$ | async)?.['offline_hint'] || 'Please check your internet connection and tap below to retry.' }}</p>
+        <ion-button fill="outline" color="primary" (click)="retryResolveBook()">
+          <ion-icon slot="start" name="refresh-outline"></ion-icon>
+          {{ (uiText$ | async)?.['retry_button'] || 'Tap to Retry' }}
+        </ion-button>
+      </div>
+
+      <!-- Graceful fallback when book/chapter is genuinely hidden or invalid -->
+      <div class="transcript-error" *ngIf="!isResolvingBook && !bookLoadFailed && isChapterUnavailable">
         <p class="error-msg">{{ (uiText$ | async)?.['chapter_unavailable'] || 'This chapter is currently unavailable.' }}</p>
         <ion-button fill="outline" color="primary" (click)="goToDashboard()">
           <ion-icon slot="start" name="home-outline"></ion-icon>
@@ -86,7 +106,7 @@ import { SecurityUtil } from '../../core/utils/security.util';
       <div
         class="reader-body"
         [class.compact-dock-padding]="(playerState$ | async)?.mode === 'idle'"
-        *ngIf="!isChapterUnavailable && activeBook && activeChapter">
+        *ngIf="!isResolvingBook && !bookLoadFailed && !isChapterUnavailable && activeBook && activeChapter">
         <div class="book-breadcrumb">{{ localize(activeBook.title) }}</div>
         <h1 class="chapter-heading">{{ localize(activeChapter.title) }}</h1>
         <p *ngIf="activeChapter.subtitle" class="chapter-subheading">{{ localize(activeChapter.subtitle) }}</p>
@@ -103,15 +123,17 @@ import { SecurityUtil } from '../../core/utils/security.util';
           </div>
         </div>
 
-        <!-- Loading State -->
-        <div class="transcript-loading" *ngIf="isLoadingTranscript">
-          <ion-spinner name="crescent" color="primary"></ion-spinner>
-          <p class="loading-label">{{ (uiText$ | async)?.['loading_text'] || 'Loading sacred text...' }}</p>
-        </div>
+        <!-- Borderless Branded Loader (Max 10s Timeout) -->
+        <app-branded-loader
+          *ngIf="isLoadingTranscript"
+          [message]="(uiText$ | async)?.['loading_text'] || 'Loading sacred text...'">
+        </app-branded-loader>
 
-        <!-- Error State with Retry -->
+        <!-- Offline / Timeout Error State with Retry -->
         <div class="transcript-error" *ngIf="!isLoadingTranscript && transcriptParagraphs.length === 0">
-          <p class="error-msg">{{ (uiText$ | async)?.['offline_hint'] || 'Unable to load chapter content from media server.' }}</p>
+          <ion-icon name="cloud-offline-outline" class="offline-error-icon"></ion-icon>
+          <p class="error-title">{{ (uiText$ | async)?.['offline_title'] || 'No Internet Connection' }}</p>
+          <p class="error-msg">{{ (uiText$ | async)?.['offline_hint'] || 'Please check your internet connection and tap below to retry.' }}</p>
           <ion-button fill="outline" color="primary" (click)="retryLoadTranscript(true)">
             <ion-icon slot="start" name="refresh-outline"></ion-icon>
             {{ (uiText$ | async)?.['retry_button'] || 'Tap to Retry' }}
@@ -135,7 +157,7 @@ import { SecurityUtil } from '../../core/utils/security.util';
       </div>
     </ion-content>
 
-    <div class="floating-dock-wrapper" *ngIf="!isChapterUnavailable && (playerState$ | async) as state">
+    <div class="floating-dock-wrapper" *ngIf="!isResolvingBook && !bookLoadFailed && !isChapterUnavailable && activeChapter && (playerState$ | async) as state">
       <div class="sticky-stepper-bar">
         <ion-button
           fill="solid"
@@ -336,11 +358,28 @@ import { SecurityUtil } from '../../core/utils/security.util';
       text-align: center;
     }
 
+    .offline-error-icon {
+      font-size: 3rem;
+      color: var(--ion-color-primary);
+      opacity: 0.85;
+      margin-bottom: 8px;
+    }
+
+    .error-title {
+      margin: 0 0 6px 0;
+      font-size: 1.05rem;
+      font-weight: 700;
+      color: var(--ion-text-color);
+    }
+
     .loading-label,
     .error-msg {
-      margin-top: 12px;
-      font-size: 0.95rem;
+      margin-top: 4px;
+      margin-bottom: 14px;
+      font-size: 0.92rem;
       font-weight: 500;
+      max-width: 340px;
+      line-height: 1.45;
     }
 
     .transcript-paragraph {
@@ -510,16 +549,20 @@ export class ReaderPage implements OnInit, OnDestroy {
   public paragraphChunkRanges: Array<{ start: number; end: number }> = [];
   public chapterImages: string[] = [];
   public isLoadingTranscript = false;
+  public isResolvingBook = false;
+  public bookLoadFailed = false;
   public isChapterUnavailable = false;
   public prevChapterId?: string;
   public nextChapterId?: string;
 
+  private readonly LOADER_TIMEOUT_MS = 10000;
   private currentLang = 'hi';
   private bookId = '';
   private chapterId = '';
   private routeMediaSub?: Subscription;
   private shouldAutoPlayNext = false;
   private loadSequenceId = 0;
+  private resolveBookSeq = 0;
 
   constructor() {
     addIcons({
@@ -533,7 +576,8 @@ export class ReaderPage implements OnInit, OnDestroy {
       playSkipForwardOutline,
       speedometerOutline,
       refreshOutline,
-      homeOutline
+      homeOutline,
+      cloudOfflineOutline
     });
   }
 
@@ -556,25 +600,51 @@ export class ReaderPage implements OnInit, OnDestroy {
           const langMeta = enabledLangs.find(l => l.code === lang);
           const ttsLocale = langMeta?.ttsLocale || `${lang}-IN`;
 
-          return this.dataService.getChapterStream(this.bookId, this.chapterId).pipe(
-            map(resolved => ({ resolved, lang, ttsLocale }))
+          return this.dataService.visibleBooks$.pipe(
+            map(books => {
+              const book = books.find(b => b.id === this.bookId);
+              const chapter = book?.chapters?.find(c => c.id === this.chapterId);
+              return { book, chapter, lang, ttsLocale };
+            })
           );
         })
       )
-      .subscribe(async ({ resolved, lang, ttsLocale }) => {
-        if (!resolved) {
+      .subscribe(async ({ book, chapter, lang, ttsLocale }) => {
+        if (!book) {
+          this.isResolvingBook = false;
+          this.bookLoadFailed = false;
           this.isChapterUnavailable = true;
           this.activeBook = undefined;
           this.activeChapter = undefined;
           return;
         }
 
-        this.isChapterUnavailable = false;
-        this.activeBook = resolved.book;
-        this.activeChapter = resolved.chapter;
-        this.activeChapterTitle = this.dataService.localizeField(resolved.chapter.title, lang);
+        if (!book.chapters || book.chapters.length === 0) {
+          this.isChapterUnavailable = false;
+          this.activeBook = book;
+          this.activeChapter = undefined;
+          if (!this.isResolvingBook && !this.bookLoadFailed) {
+            this.resolveBookWithTimeout(book.id, false);
+          }
+          return;
+        }
 
-        await this.loadChapterTextAndAudio(resolved.book, resolved.chapter, lang, ttsLocale, false);
+        this.isResolvingBook = false;
+        this.bookLoadFailed = false;
+
+        if (!chapter) {
+          this.isChapterUnavailable = true;
+          this.activeBook = book;
+          this.activeChapter = undefined;
+          return;
+        }
+
+        this.isChapterUnavailable = false;
+        this.activeBook = book;
+        this.activeChapter = chapter;
+        this.activeChapterTitle = this.dataService.localizeField(chapter.title, lang);
+
+        await this.loadChapterTextAndAudio(book, chapter, lang, ttsLocale, false);
       });
   }
 
@@ -587,7 +657,23 @@ export class ReaderPage implements OnInit, OnDestroy {
   ): Promise<void> {
     const seq = ++this.loadSequenceId;
     this.isLoadingTranscript = true;
-    const content = await this.dataService.loadChapterContent(book.id, chapter, forceRefresh);
+
+    const timeoutToken = Symbol('timeout');
+    let timerId: ReturnType<typeof setTimeout> | undefined;
+    let content = { transcript: {} as Record<string, string>, images: chapter.images || [] };
+    try {
+      const raced = await Promise.race([
+        this.dataService.loadChapterContent(book.id, chapter, forceRefresh),
+        new Promise<typeof timeoutToken>(resolve => {
+          timerId = setTimeout(() => resolve(timeoutToken), this.LOADER_TIMEOUT_MS);
+        })
+      ]);
+      if (raced !== timeoutToken) {
+        content = raced;
+      }
+    } finally {
+      if (timerId !== undefined) clearTimeout(timerId);
+    }
 
     // Abort if user switched chapters or language while awaiting remote/disk content
     if (seq !== this.loadSequenceId) return;
@@ -735,8 +821,40 @@ export class ReaderPage implements OnInit, OnDestroy {
     return `${mins}:${rem.toString().padStart(2, '0')}`;
   }
 
+  private async resolveBookWithTimeout(bookId: string, forceRefresh: boolean): Promise<void> {
+    const seq = ++this.resolveBookSeq;
+    this.isResolvingBook = true;
+    this.bookLoadFailed = false;
+
+    const timeoutToken = Symbol('timeout');
+    let timerId: ReturnType<typeof setTimeout> | undefined;
+    try {
+      const result = await Promise.race<Chapter[] | typeof timeoutToken>([
+        this.dataService.ensureBookChaptersLoaded(bookId, forceRefresh).catch(() => []),
+        new Promise<typeof timeoutToken>(resolve => {
+          timerId = setTimeout(() => resolve(timeoutToken), this.LOADER_TIMEOUT_MS);
+        })
+      ]);
+      if (seq !== this.resolveBookSeq) return;
+      this.isResolvingBook = false;
+      if (result === timeoutToken || !Array.isArray(result) || result.length === 0) {
+        this.bookLoadFailed = true;
+      } else {
+        this.bookLoadFailed = false;
+      }
+    } finally {
+      if (timerId !== undefined) clearTimeout(timerId);
+    }
+  }
+
+  public retryResolveBook(): void {
+    if (!this.bookId) return;
+    this.resolveBookWithTimeout(this.bookId, true);
+  }
+
   ngOnDestroy(): void {
     this.loadSequenceId++;
+    this.resolveBookSeq++;
     this.routeMediaSub?.unsubscribe();
     this.ttsService.stop();
   }
