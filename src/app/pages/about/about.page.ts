@@ -1,404 +1,626 @@
-import { Component, inject } from '@angular/core';
+import { Component, OnInit, OnDestroy, inject } from '@angular/core';
 import { CommonModule } from '@angular/common';
+import { ActivatedRoute, Router } from '@angular/router';
 import {
   IonContent,
-  IonCard,
-  IonCardContent,
-  IonButton,
-  IonIcon
+  IonList,
+  IonItem,
+  IonLabel,
+  IonIcon,
+  IonSearchbar,
+  IonButton
 } from '@ionic/angular/standalone';
 import { addIcons } from 'ionicons';
-import { chatboxEllipsesOutline, mailOutline, globeOutline, sparklesOutline } from 'ionicons/icons';
-import { combineLatest } from 'rxjs';
-import { map } from 'rxjs/operators';
+import {
+  bookOutline,
+  playCircleOutline,
+  documentTextOutline,
+  arrowBackOutline,
+  searchOutline,
+  micOutline,
+  volumeHighOutline,
+  homeOutline,
+  cloudOfflineOutline,
+  refreshOutline
+} from 'ionicons/icons';
+import { Observable, Subscription, combineLatest } from 'rxjs';
 
 import { HeaderComponent } from '../../layout/header.component';
+import { BrandedLoaderComponent } from '../../layout/branded-loader.component';
 import { DataService } from '../../core/services/data.service';
 import { StorageService } from '../../core/services/storage.service';
-import { SecurityUtil } from '../../core/utils/security.util';
+import { Book, Chapter } from '../../core/models/app-config.model';
 
 @Component({
-  selector: 'app-about',
+  selector: 'app-chapters',
   standalone: true,
   imports: [
     CommonModule,
     HeaderComponent,
+    BrandedLoaderComponent,
     IonContent,
-    IonCard,
-    IonCardContent,
-    IonButton,
-    IonIcon
+    IonList,
+    IonItem,
+    IonLabel,
+    IonIcon,
+    IonSearchbar,
+    IonButton
   ],
   template: `
-    <app-header></app-header>
+    <app-header [pageTitle]="activeBookTitle"></app-header>
 
-    <ion-content class="ion-padding about-page-content">
-      <div class="about-container" *ngIf="viewModel$ | async as vm">
-        <ion-card class="about-card">
-          <!-- Tinted Hero Header Band -->
-          <div class="about-hero-band">
-            <div class="about-logo-frame" *ngIf="vm.logoUrl">
-              <img [src]="vm.logoUrl" (error)="onLogoError($event)" alt="App Logo" class="about-logo" />
-            </div>
-            <h1 class="about-title">{{ vm.appName }}</h1>
-            <div class="about-accent-divider">
-              <span class="divider-line"></span>
-              <ion-icon name="sparkles-outline" class="divider-icon"></ion-icon>
-              <span class="divider-line"></span>
+    <ion-content class="ion-padding chapters-content">
+      <div
+        class="watermark-overlay"
+        *ngIf="watermarkUrl$ | async as wmUrl"
+        [style.backgroundImage]="'url(' + wmUrl + ')'"
+        aria-hidden="true">
+      </div>
+
+      <!-- Fallback when book is hidden or invalid -->
+      <div class="no-chapters-hint" *ngIf="isBookUnavailable">
+        <ion-icon name="book-outline" class="empty-chapter-icon"></ion-icon>
+        <p class="empty-chapter-title">{{ (uiText$ | async)?.['chapter_unavailable'] || 'This book is currently unavailable.' }}</p>
+        <ion-button fill="outline" color="primary" class="ion-margin-top" (click)="goToDashboard()">
+          <ion-icon slot="start" name="home-outline"></ion-icon>
+          {{ (uiText$ | async)?.['nav_dashboard'] || 'Back to Library' }}
+        </ion-button>
+      </div>
+
+      <div class="chapters-wrapper" *ngIf="activeBook && !isBookUnavailable">
+        <!-- Title & Subtitle Card -->
+        <div
+          class="book-banner-card"
+          [style.--cover-watermark]="getCoverWatermarkUrl(activeBook) ? 'url(' + getCoverWatermarkUrl(activeBook) + ')' : 'none'">
+          <div class="banner-watermark-overlay" aria-hidden="true"></div>
+
+          <div class="banner-content">
+            <h1 class="book-title">{{ localize(activeBook.title) }}</h1>
+            <p *ngIf="activeBook.subtitle" class="book-subtitle">{{ localize(activeBook.subtitle) }}</p>
+
+            <div class="chapter-count-chip">
+              <ion-icon name="book-outline"></ion-icon>
+              <span>{{ getChaptersCountLabel(activeBook.chapters.length) }}</span>
             </div>
           </div>
+        </div>
 
-          <ion-card-content class="about-content">
-            <!-- Compact Styled Description Box -->
-            <div class="about-description-box" *ngIf="vm.description">
-              <p class="about-description">{{ vm.description }}</p>
+        <!-- Search Bar -->
+        <div class="chapter-searchbar-container">
+          <ion-searchbar
+            [value]="chapterSearchQuery"
+            [placeholder]="getChapterSearchPlaceholder()"
+            [debounce]="100"
+            (ionInput)="onChapterSearch($event)"
+            (ionClear)="clearChapterSearch()"
+            class="chapter-searchbar">
+          </ion-searchbar>
+        </div>
+
+        <div class="section-title">
+          {{ getChaptersSectionTitle() }} ({{ filteredChapters.length }})
+        </div>
+
+        <!-- Borderless Branded Loader (Max 10s Timeout) -->
+        <app-branded-loader
+          *ngIf="isLoadingChapters && activeBook.chapters.length === 0"
+          [message]="(uiText$ | async)?.['loading_text'] || 'Loading chapters...'">
+        </app-branded-loader>
+
+        <!-- Offline / Timeout Error State with Retry -->
+        <div
+          *ngIf="!isLoadingChapters && chaptersLoadFailed && activeBook.chapters.length === 0"
+          class="no-chapters-hint">
+          <ion-icon name="cloud-offline-outline" class="empty-chapter-icon warning-icon"></ion-icon>
+          <p class="empty-chapter-title">{{ (uiText$ | async)?.['offline_title'] || 'No Internet Connection' }}</p>
+          <p class="empty-chapter-hint">{{ (uiText$ | async)?.['offline_hint'] || 'Please check your internet connection and tap below to retry.' }}</p>
+          <ion-button fill="outline" color="primary" class="ion-margin-top" (click)="retryLoadChapters()">
+            <ion-icon slot="start" name="refresh-outline"></ion-icon>
+            {{ (uiText$ | async)?.['retry_button'] || 'Tap to Retry' }}
+          </ion-button>
+        </div>
+
+        <!-- Chapter Items List -->
+        <ion-list
+          lines="inset"
+          class="chapters-list"
+          *ngIf="activeBook.chapters.length > 0">
+          <ion-item
+            *ngFor="let chapter of filteredChapters; trackBy: trackByChapterId"
+            button
+            detail="false"
+            class="chapter-row-item"
+            (click)="openReader(chapter.id)">
+            <div class="chapter-index-circle" slot="start">
+              {{ chapter.order }}
             </div>
 
-            <!-- Optional Credits Section (Shown only if about_info.credits is provided) -->
-            <div class="about-credits-box" *ngIf="vm.creditsText || vm.creditsList.length > 0">
-              <h2 class="about-credits-heading">{{ vm.creditsHeading }}</h2>
-              <p class="about-credits-text" *ngIf="vm.creditsText">{{ vm.creditsText }}</p>
-              <div class="about-credits-list" *ngIf="vm.creditsList.length > 0">
-                <div class="credit-row" *ngFor="let item of vm.creditsList">
-                  <span class="credit-role" *ngIf="item.role">{{ item.role }}</span>
-                  <span class="credit-name">{{ item.name }}</span>
-                </div>
-              </div>
-            </div>
+            <ion-label class="ion-text-wrap chapter-title-label">
+              <h2 class="chapter-primary-title">{{ localize(chapter.title) }}</h2>
+              <p *ngIf="chapter.subtitle" class="chapter-subtitle-text">{{ localize(chapter.subtitle) }}</p>
+              <p class="audio-available-hint" *ngIf="shouldShowMediaBadge(chapter)">
+                <ion-icon [name]="hasRecordedAudio(chapter) ? 'volume-high-outline' : 'mic-outline'" class="audio-status-icon"></ion-icon>
+                <span>{{ getAudioBadgeLabel(chapter) }}</span>
+              </p>
+            </ion-label>
 
-            <!-- Compact Contact Pill Links -->
-            <div class="contact-links" *ngIf="vm.safeMailtoHref || vm.safeWebsiteUrl">
-              <a *ngIf="vm.safeMailtoHref" [href]="vm.safeMailtoHref" class="contact-pill-link">
-                <span class="contact-icon-badge">
-                  <ion-icon name="mail-outline"></ion-icon>
-                </span>
-                <span class="contact-pill-text">{{ vm.contactEmail }}</span>
-              </a>
+            <ion-icon
+              *ngIf="shouldShowMediaBadge(chapter)"
+              slot="end"
+              [name]="hasRecordedAudio(chapter) ? 'play-circle-outline' : 'mic-outline'"
+              color="primary"
+              class="media-icon">
+            </ion-icon>
+          </ion-item>
 
-              <a *ngIf="vm.safeWebsiteUrl" [href]="vm.safeWebsiteUrl" target="_blank" rel="noopener noreferrer" class="contact-pill-link">
-                <span class="contact-icon-badge">
-                  <ion-icon name="globe-outline"></ion-icon>
-                </span>
-                <span class="contact-pill-text">{{ vm.safeWebsiteUrl }}</span>
-              </a>
-            </div>
-
-            <!-- Feedback CTA -->
-            <div class="feedback-cta-wrapper" *ngIf="vm.safeFeedbackUrl">
-              <ion-button
-                expand="block"
-                color="primary"
-                class="feedback-btn"
-                (click)="openFeedbackForm(vm.safeFeedbackUrl)">
-                <ion-icon slot="start" name="chatbox-ellipses-outline"></ion-icon>
-                {{ vm.feedbackButtonLabel }}
-              </ion-button>
-            </div>
-          </ion-card-content>
-        </ion-card>
+          <!-- Search Empty State (Only when user actually searched) -->
+          <div *ngIf="filteredChapters.length === 0 && chapterSearchQuery.trim().length > 0" class="no-chapters-hint">
+            <ion-icon name="document-text-outline" class="empty-chapter-icon"></ion-icon>
+            <p class="empty-chapter-title">{{ (uiText$ | async)?.['no_matches_title'] || 'No chapters match' }}: "{{ chapterSearchQuery }}"</p>
+          </div>
+        </ion-list>
       </div>
     </ion-content>
   `,
   styles: [`
-    .about-page-content {
+    .chapters-content {
       --background: var(--ion-background-color, #fffdf9);
+      position: relative;
     }
 
-    .about-container {
-      max-width: 620px;
-      margin: 6px auto 16px;
+    .watermark-overlay {
+      position: fixed;
+      top: 50%;
+      left: 50%;
+      transform: translate(-50%, -50%);
+      width: 280px;
+      height: 280px;
+      background-repeat: no-repeat;
+      background-position: center;
+      background-size: contain;
+      opacity: 0.15;
+      pointer-events: none;
+      z-index: 0;
     }
 
-    .about-card {
-      border-radius: 20px;
+    .chapter-subtitle-text {
+      font-size: 0.84rem;
+      color: var(--ion-color-medium);
+      line-height: 1.42;
+      margin: 2px 0 4px 0;
+    }
+
+    .chapters-wrapper {
+      max-width: 780px;
+      margin: 0 auto;
+      position: relative;
+      z-index: 1;
+    }
+
+    .book-banner-card {
+      position: relative;
+      border-radius: 18px;
       overflow: hidden;
-      padding: 0;
-      margin: 0;
-      text-align: center;
+      margin-bottom: 14px;
+      box-shadow: 0 4px 16px rgba(0, 0, 0, 0.08);
       background: var(--ion-card-background, #fff8ec);
-      border: 1px solid rgba(var(--ion-color-primary-rgb), 0.16);
-      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.06);
+      border: 1px solid rgba(var(--ion-color-primary-rgb), 0.18);
+      min-height: 130px;
+      display: flex;
+      align-items: center;
     }
 
-    .about-hero-band {
-      background: linear-gradient(
-        180deg,
-        rgba(var(--ion-color-primary-rgb), 0.12) 0%,
-        rgba(var(--ion-color-primary-rgb), 0.03) 100%
-      );
-      padding: 22px 16px 14px;
+    .banner-watermark-overlay {
+      position: absolute;
+      inset: 0;
+      background-image: var(--cover-watermark, none);
+      background-repeat: no-repeat;
+      background-position: center;
+      background-size: cover;
+      opacity: 0.18;
+      pointer-events: none;
+      z-index: 0;
+    }
+
+    .banner-content {
+      position: relative;
+      z-index: 1;
+      width: 100%;
+      padding: 14px 18px;
       display: flex;
       flex-direction: column;
-      align-items: center;
+      justify-content: space-between;
+      height: 100%;
+      box-sizing: border-box;
     }
 
-    .about-logo-frame {
-      width: 76px;
-      height: 76px;
-      border-radius: 18px;
-      background: #ffffff;
-      padding: 6px;
-      box-shadow: 0 6px 16px rgba(var(--ion-color-primary-rgb), 0.16);
-      border: 1px solid rgba(var(--ion-color-primary-rgb), 0.14);
-      display: flex;
+    .book-title {
+      font-size: 1.25rem;
+      font-weight: 800;
+      color: var(--ion-color-primary);
+      margin: 0 0 4px 0;
+      line-height: 1.45;
+    }
+
+    .book-subtitle {
+      font-size: 0.88rem;
+      color: var(--ion-color-medium);
+      line-height: 1.45;
+      margin: 2px 0 8px 0;
+    }
+
+    .chapter-count-chip {
+      align-self: flex-start;
+      display: inline-flex;
       align-items: center;
-      justify-content: center;
+      gap: 6px;
+      background: rgba(var(--ion-color-primary-rgb), 0.12);
+      color: var(--ion-color-primary);
+      padding: 4px 12px;
+      border-radius: 16px;
+      font-size: 0.8rem;
+      font-weight: 700;
+    }
+
+    .chapter-searchbar-container {
       margin-bottom: 10px;
     }
 
-    .about-logo {
-      width: 100%;
-      height: 100%;
-      border-radius: 12px;
-      object-fit: contain;
+    .chapter-searchbar {
+      --background: var(--ion-card-background, #fff8ec);
+      --color: var(--ion-text-color, #2c1810);
+      --placeholder-color: var(--ion-color-medium, #888);
+      --icon-color: var(--ion-color-primary, #8B2635);
+      --clear-button-color: var(--ion-color-medium, #888);
+      --border-radius: 12px;
+      --box-shadow: 0 2px 8px rgba(0, 0, 0, 0.05);
+      padding: 0;
     }
 
-    .about-title {
-      font-size: 1.18rem;
-      font-weight: 800;
-      letter-spacing: 0.2px;
-      color: var(--ion-color-primary);
-      margin: 0;
-      text-align: center;
-    }
-
-    .about-accent-divider {
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      gap: 8px;
-      width: 130px;
-      margin-top: 8px;
-    }
-
-    .divider-line {
-      flex: 1;
-      height: 1px;
-      background: rgba(var(--ion-color-primary-rgb), 0.28);
-    }
-
-    .divider-icon {
-      font-size: 0.85rem;
-      color: var(--ion-color-secondary, var(--ion-color-primary));
-    }
-
-    .about-content {
-      padding: 14px 16px 20px;
-    }
-
-    .about-description-box {
-      background: rgba(var(--ion-color-primary-rgb), 0.04);
-      border: 1px solid rgba(var(--ion-color-primary-rgb), 0.1);
-      border-radius: 14px;
-      padding: 12px 14px;
-      margin: 0 auto 16px;
-      max-width: 520px;
-    }
-
-    .about-description {
-      text-align: center;
-      font-size: 0.85rem;
-      line-height: 1.58;
-      color: var(--ion-text-color, #2c1810);
-      opacity: 0.92;
-      margin: 0;
-      white-space: pre-line;
-    }
-
-    .about-credits-box {
-      background: rgba(var(--ion-color-primary-rgb), 0.04);
-      border: 1px solid rgba(var(--ion-color-primary-rgb), 0.12);
-      border-radius: 14px;
-      padding: 12px 14px;
-      margin: 0 auto 16px;
-      max-width: 520px;
-      text-align: center;
-    }
-
-    .about-credits-heading {
-      font-size: 0.78rem;
-      font-weight: 800;
-      text-transform: uppercase;
-      letter-spacing: 0.6px;
-      color: var(--ion-color-primary);
-      margin: 0 0 8px 0;
-    }
-
-    .about-credits-text {
-      font-size: 0.83rem;
-      line-height: 1.55;
-      color: var(--ion-text-color, #2c1810);
-      opacity: 0.9;
-      margin: 0;
-      white-space: pre-line;
-    }
-
-    .about-credits-list {
-      display: flex;
-      flex-direction: column;
-      gap: 6px;
-    }
-
-    .credit-row {
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      gap: 1px;
-      padding-top: 4px;
-    }
-
-    .credit-role {
-      font-size: 0.72rem;
+    .section-title {
+      font-size: 0.88rem;
       font-weight: 700;
-      color: var(--ion-color-medium, #6e4f42);
+      text-transform: uppercase;
+      letter-spacing: 0.8px;
+      color: var(--ion-color-medium);
+      margin: 14px 4px 8px;
     }
 
-    .credit-name {
-      font-size: 0.85rem;
-      font-weight: 600;
-      color: var(--ion-text-color, #2c1810);
+    .chapters-list {
+      background: transparent;
+      padding: 0;
     }
 
-    .contact-links {
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      justify-content: center;
-      gap: 8px;
-      margin: 0 auto 16px;
-    }
+    .chapter-row-item {
+      --background: var(--ion-card-background, #fff8ec);
+      --border-radius: 14px;
+      margin-bottom: 8px;
+      box-shadow: 0 2px 8px rgba(0, 0, 0, 0.04);
+      --padding-start: 12px;
+      --inner-padding-end: 12px;
+      border: 1px solid rgba(var(--ion-color-primary-rgb), 0.12);
+      transition: transform 0.15s ease;
 
-    .contact-pill-link {
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      gap: 8px;
-      padding: 7px 14px 7px 8px;
-      border-radius: 22px;
-      background: rgba(var(--ion-color-primary-rgb), 0.07);
-      border: 1px solid rgba(var(--ion-color-primary-rgb), 0.14);
-      color: var(--ion-color-primary);
-      text-decoration: none;
-      font-weight: 600;
-      font-size: 0.82rem;
-      max-width: 100%;
-      transition: background 0.2s ease, transform 0.15s ease;
-
-      &:active {
-        transform: scale(0.98);
-        background: rgba(var(--ion-color-primary-rgb), 0.14);
+      &:hover {
+        transform: translateX(2px);
       }
     }
 
-    .contact-icon-badge {
-      width: 24px;
-      height: 24px;
+    .chapter-index-circle {
+      width: 34px;
+      height: 34px;
       border-radius: 50%;
-      background: var(--ion-color-primary);
-      color: var(--ion-color-primary-contrast, #ffffff);
-      display: inline-flex;
+      background: rgba(var(--ion-color-primary-rgb), 0.12);
+      color: var(--ion-color-primary);
+      display: flex;
       align-items: center;
       justify-content: center;
-      font-size: 0.82rem;
+      font-weight: 700;
+      font-size: 0.9rem;
+      margin-right: 12px;
+      margin-top: 12px;
+      align-self: flex-start;
       flex-shrink: 0;
     }
 
-    .contact-pill-text {
-      overflow: hidden;
-      text-overflow: ellipsis;
-      white-space: nowrap;
-    }
-
-    .feedback-cta-wrapper {
-      display: flex;
-      justify-content: center;
-      margin-top: 8px;
-    }
-
-    .feedback-btn {
-      max-width: 290px;
-      width: 100%;
-      height: 42px;
-      --border-radius: 12px;
+    .chapter-primary-title {
+      font-size: 1.05rem;
       font-weight: 700;
-      font-size: 0.86rem;
+      line-height: 1.45;
+      color: var(--ion-text-color);
+      margin: 2px 0;
+    }
+
+    .audio-available-hint {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      font-size: 0.78rem;
+      font-weight: 600;
+      color: var(--ion-color-medium);
+      margin: 2px 0 0 0;
+    }
+
+    .audio-status-icon {
+      font-size: 0.92rem;
+      color: var(--ion-color-primary);
+      flex-shrink: 0;
+    }
+
+    .media-icon {
+      font-size: 1.45rem;
+      align-self: flex-start;
+      margin-top: 14px;
+    }
+
+    .no-chapters-hint {
+      text-align: center;
+      padding: 32px 16px;
+      color: var(--ion-color-medium);
+      position: relative;
+      z-index: 1;
+    }
+
+    .empty-chapter-icon {
+      font-size: 3rem;
+      opacity: 0.6;
+      margin-bottom: 8px;
+    }
+
+    .warning-icon {
+      color: var(--ion-color-primary);
+      opacity: 0.85;
+    }
+
+    .empty-chapter-title {
+      font-size: 1.05rem;
+      font-weight: 700;
+      color: var(--ion-text-color);
+      margin: 0 0 6px 0;
+    }
+
+    .empty-chapter-hint {
+      font-size: 0.9rem;
+      color: var(--ion-color-medium);
+      margin: 0 0 8px 0;
+      line-height: 1.45;
     }
   `]
 })
-export class AboutPage {
-  private dataService = inject(DataService);
+export class ChaptersPage implements OnInit, OnDestroy {
+  private route = inject(ActivatedRoute);
+  private router = inject(Router);
+  public dataService = inject(DataService);
   private storageService = inject(StorageService);
 
-  public viewModel$ = combineLatest([
-    this.dataService.config$,
-    this.dataService.uiText$,
-    this.storageService.selectedLanguage$
-  ]).pipe(
-    map(([cfg, uiText, lang]) => {
-      const rawEmail = (cfg.about_info?.contactEmail || '').trim();
-      const safeMailtoHref = rawEmail
-        ? SecurityUtil.sanitizeExternalUrl(`mailto:${rawEmail}`, true)
-        : '';
-      const safeWebsiteUrl = SecurityUtil.sanitizeExternalUrl(cfg.about_info?.websiteUrl);
-      const rawFeedback = this.dataService.localizeField(cfg.about_info?.feedback_links, lang);
-      const safeFeedbackUrl = SecurityUtil.sanitizeExternalUrl(rawFeedback);
+  public uiText$: Observable<Record<string, string>> = this.dataService.uiText$;
+  public watermarkUrl$: Observable<string> = this.dataService.watermarkUrl$;
+  public activeBook?: Book;
+  public activeBookTitle = '';
+  public isBookUnavailable = false;
+  public isLoadingChapters = false;
+  public chaptersLoadFailed = false;
+  private readonly LOADER_TIMEOUT_MS = 10000;
+  private chapterLoadSeq = 0;
+  private currentLang = 'hi';
+  private lastBookId = '';
+  private uiTextSnapshot: Record<string, string> = {};
+  private routeSub?: Subscription;
 
-      const rawCredits = cfg.about_info?.credits;
-      let creditsText = '';
-      const creditsList: Array<{ role?: string; name: string }> = [];
-
-      if (typeof rawCredits === 'string') {
-        creditsText = rawCredits.trim();
-      } else if (Array.isArray(rawCredits)) {
-        for (const entry of rawCredits) {
-          if (typeof entry === 'string' && entry.trim()) {
-            creditsList.push({ name: entry.trim() });
-          } else if (entry && typeof entry === 'object') {
-            const roleStr = this.dataService.localizeFlexibleField(entry.role ?? entry.title, lang);
-            const nameStr = this.dataService.localizeFlexibleField(entry.name, lang);
-            if (nameStr || roleStr) {
-              creditsList.push({ role: nameStr ? roleStr || undefined : undefined, name: nameStr || roleStr });
-            }
-          }
-        }
-      } else if (rawCredits && typeof rawCredits === 'object') {
-        creditsText = this.dataService.localizeField(rawCredits, lang).trim();
-      }
-
-      return {
-        logoUrl: this.dataService.resolveMediaUrl(cfg.app_identity.logoUrl),
-        appName:
-          this.dataService.localizeField(cfg.app_identity.appName, lang) ||
-          cfg.app_identity.defaultAppName,
-        description: this.dataService.localizeField(cfg.about_info?.description, lang),
-        creditsHeading: uiText['about_credits_heading'] || 'Credits',
-        creditsText,
-        creditsList,
-        contactEmail: rawEmail,
-        safeMailtoHref,
-        safeWebsiteUrl,
-        safeFeedbackUrl,
-        feedbackButtonLabel: uiText['feedback_cta'] || 'Submit Feedback'
-      };
-    })
-  );
+  public chapterSearchQuery = '';
 
   constructor() {
-    addIcons({ chatboxEllipsesOutline, mailOutline, globeOutline, sparklesOutline });
+    addIcons({
+      bookOutline,
+      playCircleOutline,
+      documentTextOutline,
+      arrowBackOutline,
+      searchOutline,
+      micOutline,
+      volumeHighOutline,
+      homeOutline,
+      cloudOfflineOutline,
+      refreshOutline
+    });
   }
 
-  private readonly fallbackLogo = 'assets/images/logo.png';
+  ngOnInit(): void {
+    this.routeSub = combineLatest([
+      this.route.paramMap,
+      this.dataService.visibleBooks$,
+      this.storageService.selectedLanguage$,
+      this.dataService.uiText$
+    ]).subscribe(([params, books, lang, ui]) => {
+      this.currentLang = lang;
+      this.uiTextSnapshot = ui || {};
+      const bookId = params.get('bookId') || '';
+      if (bookId !== this.lastBookId) {
+        this.lastBookId = bookId;
+        this.chapterSearchQuery = '';
+        this.isLoadingChapters = false;
+        this.chaptersLoadFailed = false;
+      }
+      if (!bookId || !books) return;
 
-  public onLogoError(event: Event): void {
-    const img = event.target as HTMLImageElement | null;
-    if (img && !img.src.endsWith(this.fallbackLogo)) {
-      img.src = this.fallbackLogo;
+      this.activeBook = books.find((b: Book) => b.id === bookId);
+      if (this.activeBook) {
+        this.isBookUnavailable = false;
+        this.activeBookTitle = this.localize(this.activeBook.title);
+        if (!this.activeBook.chapters || this.activeBook.chapters.length === 0) {
+          if (!this.isLoadingChapters && !this.chaptersLoadFailed) {
+            this.loadChaptersWithTimeout(this.activeBook.id, false);
+          }
+        } else {
+          this.isLoadingChapters = false;
+          this.chaptersLoadFailed = false;
+        }
+      } else {
+        this.isBookUnavailable = true;
+        this.isLoadingChapters = false;
+        this.chaptersLoadFailed = false;
+        this.activeBookTitle = '';
+      }
+    });
+  }
+
+  public get filteredChapters(): Chapter[] {
+    if (!this.activeBook?.chapters) return [];
+    if (!this.chapterSearchQuery) return this.activeBook.chapters;
+
+    const q = this.chapterSearchQuery.trim().toLowerCase();
+    return this.activeBook.chapters.filter((ch: Chapter) => {
+      const titleMatch = ch.title
+        ? Object.values(ch.title).some(t => String(t || '').toLowerCase().includes(q))
+        : false;
+      const subtitleMatch = ch.subtitle
+        ? Object.values(ch.subtitle).some(s => String(s || '').toLowerCase().includes(q))
+        : false;
+      const orderMatch = String(ch.order) === q;
+      return titleMatch || subtitleMatch || orderMatch;
+    });
+  }
+
+  public onChapterSearch(event: any): void {
+    this.chapterSearchQuery = event.detail?.value || '';
+  }
+
+  public clearChapterSearch(): void {
+    this.chapterSearchQuery = '';
+  }
+
+  public getChapterSearchPlaceholder(): string {
+    if (this.uiTextSnapshot['search_chapters_placeholder']) {
+      return this.uiTextSnapshot['search_chapters_placeholder'];
+    }
+    const map: Record<string, string> = {
+      hi: 'अध्याय खोजें...',
+      gu: 'પ્રકરણ શોધો...',
+      mr: 'धडा शोधा...',
+      en: 'Search chapters by name or number...'
+    };
+    return map[this.currentLang] || 'Search chapters...';
+  }
+
+  public getChaptersSectionTitle(): string {
+    if (this.uiTextSnapshot['chapters_label']) {
+      return this.uiTextSnapshot['chapters_label'];
+    }
+    const map: Record<string, string> = {
+      hi: 'अध्याय सूची',
+      gu: 'પ્રકરણોની યાદી',
+      mr: 'अध्याय यादी',
+      en: 'Chapters'
+    };
+    return map[this.currentLang] || 'Chapters';
+  }
+
+  public getChaptersCountLabel(count: number): string {
+    if (this.uiTextSnapshot['chapters_label']) {
+      return `${count} ${this.uiTextSnapshot['chapters_label']}`;
+    }
+    const map: Record<string, string> = {
+      hi: `${count} अध्याय`,
+      gu: `${count} પ્રકરણો`,
+      mr: `${count} अध्याय`,
+      en: `${count} Chapters`
+    };
+    return map[this.currentLang] || `${count} Chapters`;
+  }
+
+  public hasRecordedAudio(chapter: Chapter): boolean {
+    if (!this.dataService.isAudioEnabledSnapshot()) return false;
+    if (!chapter?.audioUrl) return false;
+    const rawUrl = this.dataService.localizeField(chapter.audioUrl, this.currentLang);
+    return !!(rawUrl && rawUrl.trim().length > 0);
+  }
+
+  public shouldShowMediaBadge(chapter: Chapter): boolean {
+    return this.hasRecordedAudio(chapter) || this.dataService.isTtsEnabledSnapshot();
+  }
+
+  public getAudioBadgeLabel(chapter: Chapter): string {
+    const isAudio = this.hasRecordedAudio(chapter);
+    if (isAudio) {
+      if (this.uiTextSnapshot['audio_playing_recorded']) {
+        return this.uiTextSnapshot['audio_playing_recorded'];
+      }
+      const audioMap: Record<string, string> = {
+        hi: 'ऑडियो उपलब्ध',
+        gu: 'ઓડિયો ઉપલબ્ધ',
+        mr: 'ऑडिओ उपलब्ध',
+        en: 'Recorded Audio'
+      };
+      return audioMap[this.currentLang] || 'Recorded Audio';
+    } else {
+      if (this.uiTextSnapshot['audio_playing_tts']) {
+        return this.uiTextSnapshot['audio_playing_tts'];
+      }
+      const ttsMap: Record<string, string> = {
+        hi: 'वाचन (TTS) उपलब्ध',
+        gu: 'વાંચન (TTS) ઉપલબ્ધ',
+        mr: 'वाचन (TTS) उपलब्ध',
+        en: 'Voice Reader (TTS)'
+      };
+      return ttsMap[this.currentLang] || 'Voice Reader (TTS)';
     }
   }
 
-  public openFeedbackForm(url: string): void {
-    const safeUrl = SecurityUtil.sanitizeExternalUrl(url);
-    if (!safeUrl) return;
-    window.open(safeUrl, '_blank', 'noopener,noreferrer');
+  public getCoverWatermarkUrl(book: Book): string {
+    if (!book?.coverImageUrl) return '';
+    return this.dataService.resolveMediaUrl(book.coverImageUrl);
+  }
+
+  public localize(mapObj: Record<string, string> | undefined): string {
+    return this.dataService.localizeField(mapObj, this.currentLang);
+  }
+
+  public openReader(chapterId: string): void {
+    if (!this.activeBook) return;
+    this.router.navigate(['/reader', this.activeBook.id, chapterId]);
+  }
+
+  public goToDashboard(): void {
+    this.router.navigate(['/dashboard'], { replaceUrl: true });
+  }
+
+  public trackByChapterId(_index: number, chapter: Chapter): string {
+    return chapter.id;
+  }
+
+  private async loadChaptersWithTimeout(bookId: string, forceRefresh: boolean): Promise<void> {
+    const seq = ++this.chapterLoadSeq;
+    this.isLoadingChapters = true;
+    this.chaptersLoadFailed = false;
+
+    const timeoutToken = Symbol('timeout');
+    let timerId: ReturnType<typeof setTimeout> | undefined;
+    try {
+      const result = await Promise.race<Chapter[] | typeof timeoutToken>([
+        this.dataService.ensureBookChaptersLoaded(bookId, forceRefresh).catch(() => []),
+        new Promise<typeof timeoutToken>(resolve => {
+          timerId = setTimeout(() => resolve(timeoutToken), this.LOADER_TIMEOUT_MS);
+        })
+      ]);
+
+      if (seq !== this.chapterLoadSeq) return;
+      this.isLoadingChapters = false;
+      if (result === timeoutToken || !Array.isArray(result) || result.length === 0) {
+        this.chaptersLoadFailed = true;
+      } else {
+        this.chaptersLoadFailed = false;
+      }
+    } finally {
+      if (timerId !== undefined) clearTimeout(timerId);
+    }
+  }
+
+  public retryLoadChapters(): void {
+    if (!this.activeBook) return;
+    this.loadChaptersWithTimeout(this.activeBook.id, true);
+  }
+
+  ngOnDestroy(): void {
+    this.chapterLoadSeq++;
+    this.routeSub?.unsubscribe();
   }
 }
