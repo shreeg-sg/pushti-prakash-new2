@@ -33,8 +33,8 @@ export class NotificationService implements OnDestroy {
         try {
           await LocalNotifications.createChannel({
             id: this.CHANNEL_ID,
-            name: 'Daily Reading & Festival Reminders',
-            description: 'Scheduled daily reading and parva notifications',
+            name: 'Reminders',
+            description: 'Scheduled app notifications',
             importance: 4,
             visibility: 1,
             vibration: true
