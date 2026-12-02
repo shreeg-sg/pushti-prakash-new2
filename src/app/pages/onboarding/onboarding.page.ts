@@ -49,7 +49,7 @@ import { AppIdentity, SupportedLanguage } from '../../core/models/app-config.mod
         <ion-card class="onboarding-card" *ngIf="(identity$ | async) || !isLoadingConfig">
           <!-- Logo Display -->
           <div class="logo-stage" *ngIf="(identity$ | async)?.logoUrl as logo">
-            <img [src]="dataService.resolveMediaUrl(logo)" alt="App Logo" class="welcome-logo" />
+            <img [src]="dataService.resolveMediaUrl(logo)" (error)="onLogoError($event)" alt="App Logo" class="welcome-logo" />
           </div>
 
           <!-- Welcome Header -->
@@ -299,6 +299,15 @@ export class OnboardingPage implements OnInit {
       await this.router.navigate(['/login'], { replaceUrl: true });
     } else {
       await this.router.navigate(['/dashboard'], { replaceUrl: true });
+    }
+  }
+
+  private readonly fallbackLogo = 'assets/images/logo.png';
+
+  public onLogoError(event: Event): void {
+    const img = event.target as HTMLImageElement | null;
+    if (img && !img.src.endsWith(this.fallbackLogo)) {
+      img.src = this.fallbackLogo;
     }
   }
 
