@@ -60,6 +60,7 @@ import { FooterComponent } from './footer.component';
           <img
             *ngIf="identity.logoUrl"
             [src]="dataService.resolveMediaUrl(identity.logoUrl)"
+            (error)="onLogoError($event)"
             alt="App Logo"
             class="brand-logo" />
           <div class="brand-title">
@@ -299,6 +300,15 @@ export class SidebarComponent implements OnInit, OnDestroy {
         return undefined;
       })
     );
+  }
+
+  private readonly fallbackLogo = 'assets/images/logo.png';
+
+  public onLogoError(event: Event): void {
+    const img = event.target as HTMLImageElement | null;
+    if (img && !img.src.endsWith(this.fallbackLogo)) {
+      img.src = this.fallbackLogo;
+    }
   }
 
   public localize(mapObj: Record<string, string> | undefined): string {
