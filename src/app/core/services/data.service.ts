@@ -6,6 +6,7 @@ import { App, AppState } from '@capacitor/app';
 import { Preferences } from '@capacitor/preferences';
 import { Filesystem, Directory } from '@capacitor/filesystem';
 import { Capacitor, PluginListenerHandle } from '@capacitor/core';
+import { Network } from '@capacitor/network';
 
 import { environment } from '../../../environments/environment';
 import {
@@ -68,6 +69,7 @@ export class DataService implements OnDestroy {
   private readonly ASSET_VERSION_KEY = `app_asset_version_${environment.clientKey}`;
   private readonly CHAPTER_CACHE_PREFIX = `app_chapter_${environment.clientKey}_`;
   private readonly BOOK_CHAPTERS_CACHE_PREFIX = `app_book_chapters_${environment.clientKey}_`;
+  private readonly CALENDAR_CACHE_PREFIX = `app_calender_${environment.clientKey}_`;
 
   // 1 hour cooldown (in milliseconds) for manual swipe-down hard refresh based on system clock
   private readonly HOURLY_COOLDOWN_MS = 60 * 60 * 1000;
@@ -336,8 +338,103 @@ export class DataService implements OnDestroy {
   }
 
   /**
-   * Loads monthly Tippani calendar JSON from `src/assets/mock/calendar/<year>/<month>.json`.
-   * Non-mandatory: returns null cleanly when a month file is not available so a plain Gregorian calendar renders.
+   * Checks whether the device currently has an active internet connection.
+   * Used before clearing caches or attempting remote fetches so offline users keep cached data.
+   */
+  public async isDeviceOnline(): Promise<boolean> {
+    try {
+      const status = await Network.getStatus();
+      if (typeof status?.connected === 'boolean') {
+        return status.connected;
+      }
+    } catch {
+      // Fallback to browser navigator.onLine
+    }
+    if (typeof navigator !== 'undefined' && typeof navigator.onLine === 'boolean') {
+      return navigator.onLine;
+    }
+    return true;
+  }
+
+  /**
+   * Offline-first advertisement image resolver (mirrors books/chapters caching):
+   * - On native platforms, caches ad images under Directory.Data/ad_cache/ keyed by assetVersion.
+   * - When offline, serves cached ad image (current or previous version) cleanly without network errors.
+   * - When online, serves remote URL and updates the local disk cache in the background.
+   */
+  public async resolveOfflineOrRemoteAdImageUrl(ad: AdvertisementItem): Promise<string> {
+    const remoteUrl = this.resolveAdImageUrl(ad, false);
+    if (!remoteUrl) return '';
+
+    if (!Capacitor.isNativePlatform() || !remoteUrl.startsWith('https://')) {
+      return remoteUrl;
+    }
+
+    const safeId = String(ad.id || ad.uniqueName || 'ad').replace(/[^a-zA-Z0-9_-]/g, '');
+    const safeVer = String(this.assetVersion || '1').replace(/[^a-zA-Z0-9_-]/g, '');
+    const cleanPath = (ad.imagePath || ad.uniqueName || '').split('?')[0];
+    const extMatch = cleanPath.match(/\.(png|jpe?g|webp|gif)$/i);
+    const ext = extMatch ? extMatch[1].toLowerCase() : 'jpg';
+    const currentFilePath = `ad_cache/${safeId}_v${safeVer}.${ext}`;
+
+    // 1. Check exact current-version cached file
+    try {
+      const stat = await Filesystem.stat({ path: currentFilePath, directory: Directory.Data });
+      if (stat.uri && stat.size && stat.size > 100) {
+        return Capacitor.convertFileSrc(stat.uri);
+      }
+    } catch {}
+
+    // 2. Check if any previous version is cached on disk (for instant offline fallback)
+    let staleCachedUrl = '';
+    try {
+      const dir = await Filesystem.readdir({ path: 'ad_cache', directory: Directory.Data });
+      const prefix = `${safeId}_v`;
+      for (const file of dir.files) {
+        const name = typeof file === 'string' ? file : file.name;
+        if (name.startsWith(prefix)) {
+          const stat = await Filesystem.stat({ path: `ad_cache/${name}`, directory: Directory.Data });
+          if (stat.uri && stat.size && stat.size > 100) {
+            staleCachedUrl = Capacitor.convertFileSrc(stat.uri);
+            break;
+          }
+        }
+      }
+    } catch {}
+
+    const online = await this.isDeviceOnline();
+    if (!online) {
+      return staleCachedUrl || remoteUrl;
+    }
+
+    // 3. Online: download new version in background and clean up older versions
+    this.cacheAdImageInBackground(safeId, currentFilePath, remoteUrl).catch(() => {});
+    return remoteUrl;
+  }
+
+  private async cacheAdImageInBackground(safeId: string, filePath: string, remoteUrl: string): Promise<void> {
+    try {
+      await Filesystem.downloadFile({
+        path: filePath,
+        directory: Directory.Data,
+        url: remoteUrl,
+        recursive: true
+      });
+      const dir = await Filesystem.readdir({ path: 'ad_cache', directory: Directory.Data });
+      const prefix = `${safeId}_v`;
+      for (const file of dir.files) {
+        const name = typeof file === 'string' ? file : file.name;
+        if (name.startsWith(prefix) && `ad_cache/${name}` !== filePath) {
+          await Filesystem.deleteFile({ path: `ad_cache/${name}`, directory: Directory.Data }).catch(() => {});
+        }
+      }
+    } catch {}
+  }
+
+  /**
+   * Loads monthly Tippani calendar JSON from `src/assets/mock/calender/<year>/<month>.json`.
+   * Offline-first (mirrors books/chapters): serves from persistent disk cache when offline,
+   * updates from remote when online, and returns null cleanly if unavailable so Gregorian calendar renders.
    */
   public async loadCalendarMonth(year: number, monthIndex: number, forceRefresh = false): Promise<CalendarMonthPayload | null> {
     if (!Number.isInteger(year) || monthIndex < 0 || monthIndex > 11) {
@@ -345,41 +442,68 @@ export class DataService implements OnDestroy {
     }
 
     const monthFile = this.MONTH_FILE_NAMES[monthIndex];
-    const cacheKey = `${year}-${monthIndex}`;
+    const memKey = `${year}-${monthIndex}`;
+    const diskKey = `${this.CALENDAR_CACHE_PREFIX}${year}_${monthFile}`;
 
-    if (!forceRefresh && this.calendarMonthCache.has(cacheKey)) {
-      return this.calendarMonthCache.get(cacheKey) ?? null;
+    if (!forceRefresh && this.calendarMonthCache.has(memKey)) {
+      return this.calendarMonthCache.get(memKey) ?? null;
     }
 
-    const candidatePaths = [
-      `mock/calendar/${year}/${monthFile}.json`,
-      `mock/calender/${year}/${monthFile}.json`
-    ];
+    // 1. Check persistent disk cache (keep stale copy as offline fallback)
+    let diskFallback: CalendarMonthPayload | null = null;
+    try {
+      const { value } = await Preferences.get({ key: diskKey });
+      if (value) {
+        const parsed = JSON.parse(value);
+        if (parsed?.payload && (Array.isArray(parsed.payload.days) || parsed.payload.hinduMonth)) {
+          diskFallback = parsed.payload as CalendarMonthPayload;
+          if (!forceRefresh && parsed.cachedVersion === this.assetVersion) {
+            this.calendarMonthCache.set(memKey, diskFallback);
+            return diskFallback;
+          }
+        }
+      }
+    } catch {}
+
+    const online = await this.isDeviceOnline();
     let payload: CalendarMonthPayload | null = null;
 
-    // 1. Try remote CDN / provider first (supports both calendar/ and legacy calender/ folder)
-    const cb = `_cb=${forceRefresh ? Date.now() : this.assetVersion}`;
-    for (const relPath of candidatePaths) {
+    // 2. When online, fetch fresh from remote `mock/calender/<year>/<month>.json`
+    if (online) {
+      const relPath = `mock/calender/${year}/${monthFile}.json`;
       const remoteUrl = this.resolveMediaUrl(relPath, false);
-      if (!remoteUrl) continue;
-      const remoteRes = await this.fetchRemoteJson<any>(remoteUrl, cb, forceRefresh, null);
-      if (remoteRes && typeof remoteRes === 'object' && (Array.isArray(remoteRes.days) || remoteRes.hinduMonth)) {
-        payload = {
-          year: Number(remoteRes.year) || year,
-          month: Number(remoteRes.month) || (monthIndex + 1),
-          monthName: remoteRes.monthName || monthFile,
-          hinduMonth: remoteRes.hinduMonth,
-          days: Array.isArray(remoteRes.days) ? remoteRes.days : []
-        };
-        break;
+      if (remoteUrl) {
+        const cb = `_cb=${forceRefresh ? Date.now() : this.assetVersion}`;
+        const shouldBustCdn = forceRefresh || !diskFallback;
+        const remoteRes = await this.fetchRemoteJson<any>(remoteUrl, cb, shouldBustCdn, null);
+        if (remoteRes && typeof remoteRes === 'object' && (Array.isArray(remoteRes.days) || remoteRes.hinduMonth)) {
+          payload = {
+            year: Number(remoteRes.year) || year,
+            month: Number(remoteRes.month) || (monthIndex + 1),
+            monthName: remoteRes.monthName || monthFile,
+            hinduMonth: remoteRes.hinduMonth,
+            days: Array.isArray(remoteRes.days) ? remoteRes.days : []
+          };
+          try {
+            await Preferences.set({
+              key: diskKey,
+              value: JSON.stringify({ cachedVersion: this.assetVersion, payload })
+            });
+          } catch {}
+        }
       }
     }
 
-    // 2. Fallback to locally bundled assets/mock/calendar/<year>/<month>.json
+    // 3. Fallback to stale disk cache if offline or remote failed
+    if (!payload && diskFallback) {
+      payload = diskFallback;
+    }
+
+    // 4. Fallback to locally bundled assets/mock/calender/<year>/<month>.json
     if (!payload) {
       try {
         const localBase = (environment.fallbackMockPath || 'assets/mock/').trim().replace(/\/+$/, '');
-        const localUrl = `${localBase}/calendar/${year}/${monthFile}.json`;
+        const localUrl = `${localBase}/calender/${year}/${monthFile}.json`;
         const localRes = await firstValueFrom(
           this.http.get<any>(localUrl).pipe(catchError(() => of(null)))
         );
@@ -397,7 +521,9 @@ export class DataService implements OnDestroy {
       }
     }
 
-    this.calendarMonthCache.set(cacheKey, payload);
+    if (payload) {
+      this.calendarMonthCache.set(memKey, payload);
+    }
     return payload;
   }
 
@@ -547,6 +673,11 @@ export class DataService implements OnDestroy {
    */
   public async syncWithRemote(forceRefresh = false): Promise<SyncResult> {
     try {
+      const online = await this.isDeviceOnline();
+      if (!online) {
+        return { success: false, message: 'No internet connection', isUpdated: false };
+      }
+
       const endpoint = environment.firebaseConfigUrl;
       if (!endpoint || endpoint.startsWith('__') || !endpoint.startsWith('https://')) {
         return { success: false, message: 'Secure remote URL not configured', isUpdated: false };
@@ -647,11 +778,14 @@ export class DataService implements OnDestroy {
         this.assetVersion = refreshStamp;
         await Preferences.set({ key: this.ASSET_VERSION_KEY, value: this.assetVersion });
 
+        // Only clear in-memory caches & audio cache when online; keep Preferences disk entries
+        // tagged with the previous assetVersion so offline reads fall back cleanly until refreshed online.
         this.chapterContentCache.clear();
         this.bookChaptersCache.clear();
         this.calendarMonthCache.clear();
-        await this.clearDiskChapterCache();
-        await this.clearDiskAudioCache();
+        if (await this.isDeviceOnline()) {
+          await this.clearDiskAudioCache();
+        }
 
         await this.saveCachedConfig(constructedConfig);
         this.applyAndPublishConfig(constructedConfig);
@@ -712,6 +846,7 @@ export class DataService implements OnDestroy {
   private async purgeJsDelivrAssetsCache(baseDir: string): Promise<void> {
     if (!baseDir.startsWith('https://cdn.jsdelivr.net/gh/')) return;
     const purgeBase = baseDir.replace('https://cdn.jsdelivr.net/gh/', 'https://purge.jsdelivr.net/gh/');
+    const bookFiles = (this.configSubject.value?.books || []).map(b => `books/${b.id}.json`);
     const files = [
       'app_identity.json',
       'supportedLanguages.json',
@@ -721,7 +856,8 @@ export class DataService implements OnDestroy {
       'about_info.json',
       'notification_schedules.json',
       'advertisement.json',
-      'auth_config.json'
+      'auth_config.json',
+      ...bookFiles
     ];
     await Promise.all(
       files.map(f =>
@@ -862,12 +998,21 @@ export class DataService implements OnDestroy {
       relativePath = `mock/${relativePath}`;
     }
 
+    const online = await this.isDeviceOnline();
+    if (!online) {
+      if (diskFallback) {
+        this.chapterContentCache.set(cacheKey, diskFallback);
+        return diskFallback;
+      }
+      return { transcript: {}, images: chapter.images || [] };
+    }
+
     const targetUrl = this.resolveMediaUrl(relativePath, false);
     if (!targetUrl) {
       return diskFallback || { transcript: {}, images: chapter.images || [] };
     }
 
-    // Whenever disk cache was cleared by a hard refresh (1st daily launch or hourly pull-to-refresh),
+    // Whenever assetVersion bumped (1st daily launch or hourly pull-to-refresh),
     // fetch fresh from raw.githubusercontent.com first so stale CDN edge cache is bypassed.
     const shouldBustCdn = forceRefresh || !diskFallback || diskFallback.cachedVersion !== this.assetVersion;
 
@@ -1026,18 +1171,33 @@ export class DataService implements OnDestroy {
   ): Promise<Chapter[]> {
     const cacheKey = `${this.BOOK_CHAPTERS_CACHE_PREFIX}${bookId}`;
 
-    if (!forceRefresh) {
-      try {
-        const { value } = await Preferences.get({ key: cacheKey });
-        if (value) {
-          const parsed = JSON.parse(value);
-          if (parsed && parsed.cachedVersion === this.assetVersion && Array.isArray(parsed.chapters)) {
-            this.bookChaptersCache.set(bookId, parsed.chapters);
-            this.patchBookChaptersIntoConfig(bookId, parsed.chapters);
-            return parsed.chapters;
+    // Always read disk cache first so we keep a stale offline fallback even after assetVersion bumps
+    let diskFallback: Chapter[] = [];
+    let isFreshDisk = false;
+    try {
+      const { value } = await Preferences.get({ key: cacheKey });
+      if (value) {
+        const parsed = JSON.parse(value);
+        if (parsed && Array.isArray(parsed.chapters) && parsed.chapters.length > 0) {
+          diskFallback = parsed.chapters;
+          isFreshDisk = parsed.cachedVersion === this.assetVersion;
+          if (!forceRefresh && isFreshDisk) {
+            this.bookChaptersCache.set(bookId, diskFallback);
+            this.patchBookChaptersIntoConfig(bookId, diskFallback);
+            return diskFallback;
           }
         }
-      } catch {}
+      }
+    } catch {}
+
+    const online = await this.isDeviceOnline();
+    if (!online) {
+      if (diskFallback.length > 0) {
+        this.bookChaptersCache.set(bookId, diskFallback);
+        this.patchBookChaptersIntoConfig(bookId, diskFallback);
+        return diskFallback;
+      }
+      return [];
     }
 
     const rawRel = (targetBook?.chaptersUrl || `mock/books/${bookId}.json`)
@@ -1054,13 +1214,14 @@ export class DataService implements OnDestroy {
       ].filter(p => !!p && !p.includes('..')))
     );
 
+    const cb = `_cb=${forceRefresh ? Date.now() : this.assetVersion}`;
+    const shouldBustCdn = forceRefresh || !isFreshDisk;
+
     let payload: any = null;
     for (const rel of candidatePaths) {
-      const remoteUrl = this.resolveMediaUrl(rel);
+      const remoteUrl = this.resolveMediaUrl(rel, false);
       if (remoteUrl && remoteUrl.startsWith('https://')) {
-        payload = await firstValueFrom(
-          this.http.get<any>(remoteUrl).pipe(timeout(10000), catchError(() => of(null)))
-        );
+        payload = await this.fetchRemoteJson<any>(remoteUrl, cb, shouldBustCdn, null);
         if (payload) break;
       }
     }
@@ -1089,9 +1250,17 @@ export class DataService implements OnDestroy {
         });
       } catch {}
       this.patchBookChaptersIntoConfig(bookId, rawChapters);
+      return rawChapters;
     }
 
-    return rawChapters;
+    // Remote failed -> fall back to stale disk cache if available
+    if (diskFallback.length > 0) {
+      this.bookChaptersCache.set(bookId, diskFallback);
+      this.patchBookChaptersIntoConfig(bookId, diskFallback);
+      return diskFallback;
+    }
+
+    return [];
   }
 
   private patchBookChaptersIntoConfig(bookId: string, chapters: Chapter[]): void {
