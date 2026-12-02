@@ -590,8 +590,8 @@ export class TtsService implements OnDestroy {
       try {
         const meta = this.activeMetadata;
         (navigator as any).mediaSession.metadata = new (window as any).MediaMetadata({
-          title: meta.chapterTitle || 'Sacred Recitation',
-          artist: meta.bookTitle || 'Audio Reader',
+          title: meta.chapterTitle || '',
+          artist: meta.bookTitle || '',
           artwork: meta.coverImageUrl ? [{ src: meta.coverImageUrl }] : []
         });
         (navigator as any).mediaSession.setActionHandler('play', () => this.play());
