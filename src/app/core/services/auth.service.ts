@@ -115,6 +115,21 @@ export class AuthService {
     return this.dataService.getAuthConfigSnapshot();
   }
 
+  /**
+   * Resolves whether a login field is mandatory at app level based on auth_config.json.
+   * - name and email default to mandatory (required !== false) in open mode (matching DB rules).
+   * - mobile and state follow auth_config.json `fields.<field>.required` (non-mandatory unless true).
+   */
+  public isFieldRequired(
+    field: 'name' | 'email' | 'mobile' | 'state',
+    cfg: AuthConfig | null = this.getAuthConfig()
+  ): boolean {
+    if (field === 'email' || field === 'name') {
+      return cfg?.fields?.[field]?.required !== false;
+    }
+    return cfg?.fields?.[field]?.required === true;
+  }
+
   public isLoginRequired(): boolean {
     const cfg = this.getAuthConfig();
     if (!cfg || cfg.enabled !== true) {
@@ -229,7 +244,7 @@ export class AuthService {
    *     * Verifies BOTH Unique ID AND Email match (in JSON or Supabase DB) BEFORE session check
    *     * Blocks login if Unique ID + Email is invalid
    * - When requireUniqueId !== true (Temple/Open mode):
-   *     * Captures Name, Email, Mobile, State (Unique ID field not shown, no error thrown)
+   *     * Name & Email are mandatory; Mobile & State follow auth_config.json `fields.*.required`
    *     * Checks if email is active on another device before completing login
    */
   public async login(payload: LoginSubmission, replaceExisting = false): Promise<LoginResult> {
@@ -244,9 +259,9 @@ export class AuthService {
 
     const cleanEmail = (payload.email || '').trim().toLowerCase();
     const cleanUniqueId = requireUniqueId ? (payload.uniqueId || '').trim() : '';
-    const cleanName = requireUniqueId ? null : (payload.name || '').trim();
-    const cleanMobile = requireUniqueId ? null : (payload.mobile || '').trim();
-    const cleanState = requireUniqueId ? null : (payload.state || '').trim();
+    const cleanName = requireUniqueId ? null : ((payload.name || '').trim() || null);
+    const cleanMobile = requireUniqueId ? null : ((payload.mobile || '').trim() || null);
+    const cleanState = requireUniqueId ? null : ((payload.state || '').trim() || null);
 
     if (!this.isValidEmail(cleanEmail)) {
       return { success: false, errorCode: 'INVALID_INPUT', message: 'Please enter a valid email address.' };
@@ -268,14 +283,23 @@ export class AuthService {
         }
       }
     } else {
-      if (
-        !cleanName ||
-        cleanName.length > this.MAX_NAME_LENGTH ||
-        !this.isValidMobile(cleanMobile || '') ||
-        !cleanState ||
-        cleanState.length > this.MAX_STATE_LENGTH
-      ) {
-        return { success: false, errorCode: 'INVALID_INPUT', message: 'Please fill all required fields with valid details.' };
+      const mobileRequired = this.isFieldRequired('mobile', cfg);
+      const stateRequired = this.isFieldRequired('state', cfg);
+
+      if (!cleanName || cleanName.length > this.MAX_NAME_LENGTH) {
+        return { success: false, errorCode: 'INVALID_INPUT', message: 'Please enter your full name.' };
+      }
+      if (mobileRequired && !this.isValidMobile(cleanMobile || '')) {
+        return { success: false, errorCode: 'INVALID_INPUT', message: 'Please enter a valid 6 to 15 digit mobile number.' };
+      }
+      if (!mobileRequired && cleanMobile && !this.isValidMobile(cleanMobile)) {
+        return { success: false, errorCode: 'INVALID_INPUT', message: 'Please enter a valid 6 to 15 digit mobile number.' };
+      }
+      if (stateRequired && (!cleanState || cleanState.length > this.MAX_STATE_LENGTH)) {
+        return { success: false, errorCode: 'INVALID_INPUT', message: 'Please select your state.' };
+      }
+      if (cleanState && cleanState.length > this.MAX_STATE_LENGTH) {
+        return { success: false, errorCode: 'INVALID_INPUT', message: 'Please select a valid state.' };
       }
     }
 
