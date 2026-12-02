@@ -2,7 +2,7 @@
   <div class="login-wrapper" *ngIf="(uiText$ | async) as uiText">
     <ion-card class="login-card">
       <div class="logo-stage" *ngIf="(identity$ | async)?.logoUrl as logo">
-        <img [src]="dataService.resolveMediaUrl(logo)" alt="App Logo" class="login-logo" />
+        <img [src]="dataService.resolveMediaUrl(logo)" (error)="onLogoError($event)" alt="App Logo" class="login-logo" />
       </div>
 
       <ion-card-header class="login-header">
@@ -83,12 +83,12 @@
           </ion-item>
           <div class="field-error-text" *ngIf="fieldErrors.email">{{ fieldErrors.email }}</div>
 
-          <!-- Mobile Number (6-15 digits): Shown ONLY in open/Temple mode -->
+          <!-- Mobile Number (6-15 digits): Shown ONLY in open/Temple mode; required follows auth_config.json -->
           <ng-container *ngIf="!requireUniqueId">
             <ion-item class="login-field" lines="none">
               <ion-icon name="call-outline" slot="start" class="field-icon"></ion-icon>
               <ion-label position="stacked">
-                {{ uiText?.['login_mobile_label'] || 'Mobile Number' }} *
+                {{ uiText?.['login_mobile_label'] || 'Mobile Number' }}<span *ngIf="isMobileRequired"> *</span>
               </ion-label>
               <ion-input
                 type="tel"
@@ -101,18 +101,18 @@
                 [placeholder]="uiText?.['login_mobile_placeholder'] || '6 to 15 digit mobile number'"
                 (ionInput)="clearFieldError('mobile')"
                 (ionBlur)="validateField('mobile', uiText)"
-                required>
+                [required]="isMobileRequired">
               </ion-input>
             </ion-item>
             <div class="field-error-text" *ngIf="fieldErrors.mobile">{{ fieldErrors.mobile }}</div>
           </ng-container>
 
-          <!-- State Dropdown: Shown ONLY in open/Temple mode -->
+          <!-- State Dropdown: Shown ONLY in open/Temple mode; required follows auth_config.json -->
           <ng-container *ngIf="!requireUniqueId">
             <ion-item class="login-field" lines="none">
               <ion-icon name="location-outline" slot="start" class="field-icon"></ion-icon>
               <ion-label position="stacked">
-                {{ uiText?.['login_state_label'] || 'State' }} *
+                {{ uiText?.['login_state_label'] || 'State' }}<span *ngIf="isStateRequired"> *</span>
               </ion-label>
               <ion-select
                 name="state"
