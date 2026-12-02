@@ -72,6 +72,7 @@ export class LoginComponent implements OnInit, OnDestroy {
 
   public authConfig: AuthConfig | null = null;
   public selectedLang = 'en';
+  private readonly fallbackLogo = 'assets/images/logo.png';
 
   public readonly MAX_NAME_LENGTH = this.authService.MAX_NAME_LENGTH;
   public readonly MAX_EMAIL_LENGTH = this.authService.MAX_EMAIL_LENGTH;
@@ -178,6 +179,21 @@ export class LoginComponent implements OnInit, OnDestroy {
     return this.authConfig?.requireUniqueId === true;
   }
 
+  public get isMobileRequired(): boolean {
+    return this.authService.isFieldRequired('mobile', this.authConfig);
+  }
+
+  public get isStateRequired(): boolean {
+    return this.authService.isFieldRequired('state', this.authConfig);
+  }
+
+  public onLogoError(event: Event): void {
+    const img = event.target as HTMLImageElement | null;
+    if (img && !img.src.endsWith(this.fallbackLogo)) {
+      img.src = this.fallbackLogo;
+    }
+  }
+
   public getUniqueIdLabel(uiText: Record<string, string> | null): string {
     const custom = this.dataService.localizeField(this.authConfig?.uniqueIdLabel, this.selectedLang);
     if (custom) return custom;
@@ -220,6 +236,10 @@ export class LoginComponent implements OnInit, OnDestroy {
 
     if (field === 'mobile') {
       const cleanMobile = this.mobile.trim();
+      if (!cleanMobile && !this.isMobileRequired) {
+        this.fieldErrors.mobile = '';
+        return true;
+      }
       if (!this.authService.isValidMobile(cleanMobile)) {
         this.fieldErrors.mobile =
           uiText?.['login_err_mobile'] || 'Please enter a valid 6 to 15 digit mobile number.';
@@ -231,6 +251,10 @@ export class LoginComponent implements OnInit, OnDestroy {
 
     if (field === 'state') {
       const cleanState = this.state.trim();
+      if (!cleanState && !this.isStateRequired) {
+        this.fieldErrors.state = '';
+        return true;
+      }
       if (!cleanState) {
         this.fieldErrors.state = uiText?.['login_err_state'] || 'Please select your state.';
         return false;
@@ -266,7 +290,7 @@ export class LoginComponent implements OnInit, OnDestroy {
         return;
       }
     } else {
-      // Temple / Open mode: Name (max 120), Email, Mobile (6-15 digits), State (dropdown)
+      // Temple / Open mode: Name & Email mandatory; Mobile & State follow auth_config.json
       const nameOk = this.validateField('name', uiText);
       const emailOk = this.validateField('email', uiText);
       const mobileOk = this.validateField('mobile', uiText);
