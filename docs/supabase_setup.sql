@@ -165,7 +165,7 @@ $$;
 --     * Stores name, mobile, state as NULL
 --     * Blocks invalid unique_id/email BEFORE checking existing sessions
 -- - When require_unique_id is FALSE:
---     * Requires name, email, mobile, state (Temple / standard open mode)
+--     * Requires only name and email at DB level; mobile and state are optional
 -- ============================================================================
 CREATE OR REPLACE FUNCTION public.complete_login(
   p_tenant_id TEXT,
@@ -234,8 +234,9 @@ BEGIN
     v_clean_mobile := NULL;
     v_clean_state := NULL;
   ELSE
-    -- Standard open-tenant mode (e.g. Temple): require name, mobile, state
-    IF v_clean_name IS NULL OR v_clean_mobile IS NULL OR v_clean_state IS NULL THEN
+    -- Standard open-tenant mode (e.g. Temple): only name and email are mandatory at DB level;
+    -- mobile and state are optional (enforced at app level via auth_config.json)
+    IF v_clean_name IS NULL THEN
       RETURN jsonb_build_object('success', FALSE, 'error', 'INVALID_INPUT');
     END IF;
     v_clean_unique_id := NULL;
