@@ -93,7 +93,7 @@ interface AdSlideView {
               class="announcement-row"
               *ngFor="let banner of banners; let last = last; trackBy: trackByBannerId"
               [class.announcement-row-divider]="!last">
-              <span class="banner-new-badge" *ngIf="banner.isNew">NEW</span>
+              <span class="banner-new-badge" *ngIf="banner.isNew">{{ (uiText$ | async)?.['badge_new'] || 'NEW' }}</span>
               <span class="announcement-message-inline">
                 <span class="banner-text" [innerHTML]="banner.messageHtml"></span>
                 <button
@@ -147,7 +147,7 @@ interface AdSlideView {
           <ion-col size="12" *ngIf="books.length === 0 && currentSearchQuery.trim().length > 0" class="no-books-card ion-text-center">
             <div class="empty-state-box">
               <ion-icon name="search-outline" class="empty-icon"></ion-icon>
-              <h3 class="empty-title">{{ (uiText$ | async)?.['no_matches_title'] || 'No books match' }}: "{{ currentSearchQuery }}"</h3>
+              <h3 class="empty-title">{{ (uiText$ | async)?.['no_books_match'] || (uiText$ | async)?.['no_matches_title'] || 'No matches found' }}: "{{ currentSearchQuery }}"</h3>
               <p class="empty-hint">{{ (uiText$ | async)?.['search_empty_hint'] || '' }}</p>
             </div>
           </ion-col>
@@ -820,29 +820,11 @@ export class DashboardPage implements OnInit, OnDestroy {
   }
 
   public getSearchPlaceholder(): string {
-    if (this.uiTextSnapshot['search_books_placeholder']) {
-      return this.uiTextSnapshot['search_books_placeholder'];
-    }
-    const map: Record<string, string> = {
-      hi: 'ग्रंथ / पुस्तकें खोजें...',
-      gu: 'ગ્રંથો / પુસ્તકો શોધો...',
-      mr: 'पुस्तके शोधा...',
-      en: 'Search books...'
-    };
-    return map[this.currentLang] || 'Search books...';
+    return this.uiTextSnapshot['search_books_placeholder'] || 'Search...';
   }
 
   public getAlreadyUpToDateText(): string {
-    if (this.uiTextSnapshot['already_up_to_date']) {
-      return this.uiTextSnapshot['already_up_to_date'];
-    }
-    const map: Record<string, string> = {
-      hi: 'पुस्तकालय पहले से ही अप टू डेट है',
-      gu: 'પુસ્તકાલય પહેલેથી જ અપ ટુ ડેટ છે',
-      mr: 'पुस्तकालय आधीपासूनच अद्ययावत आहे',
-      en: 'Already up to date'
-    };
-    return map[this.currentLang] || 'Already up to date';
+    return this.uiTextSnapshot['already_up_to_date'] || 'Already up to date';
   }
 
   public getCoverWatermarkUrl(book: Book): string {
