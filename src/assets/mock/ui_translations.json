@@ -358,5 +358,45 @@
     "hi": "सर्वर से संपर्क नहीं हो पा रहा है। कृपया इंटरनेट जांचें और पुनः प्रयास करें।",
     "gu": "સર્વર સાથે સંપર્ક થઈ શક્યો નથી. કૃપા કરીને ઇન્ટરનેટ તપાસો અને ફરી પ્રયાસ કરો.",
     "en": "Unable to reach server. Please check your internet connection and try again."
+  },
+  "badge_new": {
+    "hi": "नया",
+    "gu": "નવું",
+    "en": "NEW"
+  },
+  "book_unavailable": {
+    "hi": "यह ग्रंथ वर्तमान में उपलब्ध नहीं है।",
+    "gu": "આ ગ્રંથ હાલમાં ઉપલબ્ધ નથી.",
+    "en": "This book is currently unavailable."
+  },
+  "chapters_section_title": {
+    "hi": "अध्याय सूची",
+    "gu": "પ્રકરણોની યાદી",
+    "en": "Chapters"
+  },
+  "no_books_match": {
+    "hi": "कोई ग्रंथ नहीं मिला",
+    "gu": "કોઈ ગ્રંથ મળ્યો નથી",
+    "en": "No books match"
+  },
+  "no_chapters_match": {
+    "hi": "कोई अध्याय नहीं मिला",
+    "gu": "કોઈ પ્રકરણ મળ્યું નથી",
+    "en": "No chapters match"
+  },
+  "paksha_shukla_short": {
+    "hi": "शु.",
+    "gu": "સુદ ",
+    "en": "S."
+  },
+  "paksha_krishna_short": {
+    "hi": "कृ.",
+    "gu": "વદ ",
+    "en": "K."
+  },
+  "login_err_generic": {
+    "hi": "लॉगिन नहीं हो सका। कृपया अपना विवरण जाँचें।",
+    "gu": "લોગિન થઈ શક્યું નથી. કૃપા કરીને તમારી વિગતો તપાસો.",
+    "en": "Unable to login. Please verify your details."
   }
 }
