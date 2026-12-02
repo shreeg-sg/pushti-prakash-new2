@@ -4,7 +4,7 @@ import { Router } from '@angular/router';
 import {
   IonContent,
   IonIcon,
-  IonSpinner
+  IonButton
 } from '@ionic/angular/standalone';
 import { addIcons } from 'ionicons';
 import {
@@ -14,11 +14,14 @@ import {
   calendarOutline,
   notificationsOutline,
   sparklesOutline,
-  arrowForwardOutline
+  arrowForwardOutline,
+  cloudOfflineOutline,
+  refreshOutline
 } from 'ionicons/icons';
 import { Observable, Subscription } from 'rxjs';
 
 import { HeaderComponent } from '../../layout/header.component';
+import { BrandedLoaderComponent } from '../../layout/branded-loader.component';
 import { DataService } from '../../core/services/data.service';
 import { StorageService } from '../../core/services/storage.service';
 import {
@@ -59,9 +62,10 @@ interface SelectedDateEventView {
   imports: [
     CommonModule,
     HeaderComponent,
+    BrandedLoaderComponent,
     IonContent,
     IonIcon,
-    IonSpinner
+    IonButton
   ],
   template: `
     <app-header></app-header>
@@ -175,7 +179,10 @@ interface SelectedDateEventView {
 
           <div class="events-scroll-area">
             <div class="events-loading" *ngIf="isLoadingMonth">
-              <ion-spinner name="crescent" color="primary"></ion-spinner>
+              <app-branded-loader
+                [compact]="true"
+                [message]="(uiText$ | async)?.['loading_text'] || 'Loading...'">
+              </app-branded-loader>
             </div>
 
             <ng-container *ngIf="!isLoadingMonth">
@@ -214,12 +221,25 @@ interface SelectedDateEventView {
               </div>
 
               <ng-template #emptyEventsTpl>
-                <div class="no-events-state">
-                  <ion-icon name="notifications-outline" class="no-events-icon"></ion-icon>
+                <div class="no-events-state" *ngIf="isOfflineNoData; else normalEmptyEventsTpl">
+                  <ion-icon name="cloud-offline-outline" class="no-events-icon offline-warn-icon"></ion-icon>
+                  <p class="no-events-title">{{ (uiText$ | async)?.['offline_title'] || 'No Internet Connection' }}</p>
                   <p class="no-events-text">
-                    {{ (uiText$ | async)?.['tippani_no_events'] || 'No events or notifications for this date.' }}
+                    {{ (uiText$ | async)?.['offline_hint'] || 'Please check your internet connection and tap below to retry.' }}
                   </p>
+                  <ion-button fill="outline" size="small" color="primary" class="ion-margin-top" (click)="retryLoadMonth()">
+                    <ion-icon slot="start" name="refresh-outline"></ion-icon>
+                    {{ (uiText$ | async)?.['retry_button'] || 'Tap to Retry' }}
+                  </ion-button>
                 </div>
+                <ng-template #normalEmptyEventsTpl>
+                  <div class="no-events-state">
+                    <ion-icon name="notifications-outline" class="no-events-icon"></ion-icon>
+                    <p class="no-events-text">
+                      {{ (uiText$ | async)?.['tippani_no_events'] || 'No events or notifications for this date.' }}
+                    </p>
+                  </div>
+                </ng-template>
               </ng-template>
             </ng-container>
           </div>
@@ -678,6 +698,18 @@ interface SelectedDateEventView {
       margin-bottom: 6px;
     }
 
+    .offline-warn-icon {
+      color: var(--ion-color-primary);
+      opacity: 0.85;
+    }
+
+    .no-events-title {
+      margin: 0 0 4px 0;
+      font-size: 0.92rem;
+      font-weight: 700;
+      color: var(--ion-text-color, #2c1810);
+    }
+
     .no-events-text {
       margin: 0;
       font-size: 0.84rem;
@@ -704,6 +736,8 @@ export class TippaniPage implements OnInit, OnDestroy {
   public selectedHinduSummary = '';
   public selectedDateEvents: SelectedDateEventView[] = [];
   public isLoadingMonth = false;
+  public isOfflineNoData = false;
+  private readonly LOADER_TIMEOUT_MS = 10000;
 
   private currentMonthPayload: CalendarMonthPayload | null = null;
   private notificationSchedules: NotificationSchedule[] = [];
@@ -747,7 +781,9 @@ export class TippaniPage implements OnInit, OnDestroy {
       calendarOutline,
       notificationsOutline,
       sparklesOutline,
-      arrowForwardOutline
+      arrowForwardOutline,
+      cloudOfflineOutline,
+      refreshOutline
     });
   }
 
@@ -858,8 +894,13 @@ export class TippaniPage implements OnInit, OnDestroy {
     return evt.id;
   }
 
-  private async loadActiveMonthData(): Promise<void> {
+  public retryLoadMonth(): void {
+    this.loadActiveMonthData(true);
+  }
+
+  private async loadActiveMonthData(forceRefresh = false): Promise<void> {
     this.isLoadingMonth = true;
+    this.isOfflineNoData = false;
     const requestedYear = this.viewYear;
     const requestedMonth = this.viewMonth;
 
@@ -867,7 +908,26 @@ export class TippaniPage implements OnInit, OnDestroy {
     this.currentMonthPayload = null;
     this.rebuildCalendarView();
 
-    const payload = await this.dataService.loadCalendarMonth(requestedYear, requestedMonth);
+    const timeoutToken = Symbol('timeout');
+    let timerId: ReturnType<typeof setTimeout> | undefined;
+    let payload: CalendarMonthPayload | null = null;
+    let timedOut = false;
+
+    try {
+      const raced = await Promise.race([
+        this.dataService.loadCalendarMonth(requestedYear, requestedMonth, forceRefresh),
+        new Promise<typeof timeoutToken>(resolve => {
+          timerId = setTimeout(() => resolve(timeoutToken), this.LOADER_TIMEOUT_MS);
+        })
+      ]);
+      if (raced === timeoutToken) {
+        timedOut = true;
+      } else {
+        payload = raced;
+      }
+    } finally {
+      if (timerId !== undefined) clearTimeout(timerId);
+    }
 
     // Guard against rapid month switching race conditions
     if (this.viewYear !== requestedYear || this.viewMonth !== requestedMonth) {
@@ -876,6 +936,12 @@ export class TippaniPage implements OnInit, OnDestroy {
 
     this.currentMonthPayload = payload;
     this.isLoadingMonth = false;
+    if (!payload) {
+      const online = await this.dataService.isDeviceOnline();
+      this.isOfflineNoData = timedOut || !online;
+    } else {
+      this.isOfflineNoData = false;
+    }
     this.rebuildCalendarView();
   }
 
