@@ -383,7 +383,7 @@ export class HeaderComponent implements OnInit, OnDestroy {
       if (url.includes('/bookmarks')) {
         return this.dataService.localizeField(cfg.ui_translations['nav_bookmarks'], lang) || 'Bookmarks';
       }
-      if (url.includes('/tippani')) {
+      if (url.includes('/calender') || url.includes('/tippani')) {
         return this.dataService.localizeField(cfg.ui_translations['nav_tippani'], lang) || 'Calendar';
       }
       if (url.includes('/about')) {
