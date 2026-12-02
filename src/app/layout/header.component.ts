@@ -340,7 +340,7 @@ export class HeaderComponent implements OnInit, OnDestroy {
   @Input() pageTitle?: string;
   @Input() showBackButton?: boolean;
   @Input() showSearch = false;
-  @Input() searchPlaceholder = 'Search books...';
+  @Input() searchPlaceholder = '';
   @Output() searchChange = new EventEmitter<string>();
 
   private router = inject(Router);
@@ -384,7 +384,7 @@ export class HeaderComponent implements OnInit, OnDestroy {
         return this.dataService.localizeField(cfg.ui_translations['nav_bookmarks'], lang) || 'Bookmarks';
       }
       if (url.includes('/tippani')) {
-        return this.dataService.localizeField(cfg.ui_translations['nav_tippani'], lang) || 'Tippani';
+        return this.dataService.localizeField(cfg.ui_translations['nav_tippani'], lang) || 'Calendar';
       }
       if (url.includes('/about')) {
         return this.dataService.localizeField(cfg.ui_translations['nav_about'], lang) || 'About Us';
