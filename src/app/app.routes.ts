@@ -93,9 +93,14 @@ export const routes: Routes = [
           import('./pages/bookmarks/bookmarks.page').then(m => m.BookmarksPage)
       },
       {
-        path: 'tippani',
+        path: 'calender',
         loadComponent: () =>
-          import('./pages/tippani/tippani.page').then(m => m.TippaniPage)
+          import('./pages/calender/calender.page').then(m => m.CalenderPage)
+      },
+      {
+        path: 'tippani',
+        redirectTo: 'calender',
+        pathMatch: 'full'
       },
       {
         path: 'about',
