@@ -19,11 +19,14 @@ import {
   searchOutline,
   micOutline,
   volumeHighOutline,
-  homeOutline
+  homeOutline,
+  cloudOfflineOutline,
+  refreshOutline
 } from 'ionicons/icons';
 import { Observable, Subscription, combineLatest } from 'rxjs';
 
 import { HeaderComponent } from '../../layout/header.component';
+import { BrandedLoaderComponent } from '../../layout/branded-loader.component';
 import { DataService } from '../../core/services/data.service';
 import { StorageService } from '../../core/services/storage.service';
 import { Book, Chapter } from '../../core/models/app-config.model';
@@ -34,6 +37,7 @@ import { Book, Chapter } from '../../core/models/app-config.model';
   imports: [
     CommonModule,
     HeaderComponent,
+    BrandedLoaderComponent,
     IonContent,
     IonList,
     IonItem,
@@ -97,8 +101,30 @@ import { Book, Chapter } from '../../core/models/app-config.model';
           {{ getChaptersSectionTitle() }} ({{ filteredChapters.length }})
         </div>
 
+        <!-- Borderless Branded Loader (Max 10s Timeout) -->
+        <app-branded-loader
+          *ngIf="isLoadingChapters && activeBook.chapters.length === 0"
+          [message]="(uiText$ | async)?.['loading_text'] || 'Loading chapters...'">
+        </app-branded-loader>
+
+        <!-- Offline / Timeout Error State with Retry -->
+        <div
+          *ngIf="!isLoadingChapters && chaptersLoadFailed && activeBook.chapters.length === 0"
+          class="no-chapters-hint">
+          <ion-icon name="cloud-offline-outline" class="empty-chapter-icon warning-icon"></ion-icon>
+          <p class="empty-chapter-title">{{ (uiText$ | async)?.['offline_title'] || 'No Internet Connection' }}</p>
+          <p class="empty-chapter-hint">{{ (uiText$ | async)?.['offline_hint'] || 'Please check your internet connection and tap below to retry.' }}</p>
+          <ion-button fill="outline" color="primary" class="ion-margin-top" (click)="retryLoadChapters()">
+            <ion-icon slot="start" name="refresh-outline"></ion-icon>
+            {{ (uiText$ | async)?.['retry_button'] || 'Tap to Retry' }}
+          </ion-button>
+        </div>
+
         <!-- Chapter Items List -->
-        <ion-list lines="inset" class="chapters-list">
+        <ion-list
+          lines="inset"
+          class="chapters-list"
+          *ngIf="activeBook.chapters.length > 0">
           <ion-item
             *ngFor="let chapter of filteredChapters; trackBy: trackByChapterId"
             button
@@ -127,8 +153,8 @@ import { Book, Chapter } from '../../core/models/app-config.model';
             </ion-icon>
           </ion-item>
 
-          <!-- Empty State -->
-          <div *ngIf="filteredChapters.length === 0" class="no-chapters-hint">
+          <!-- Search Empty State (Only when user actually searched) -->
+          <div *ngIf="filteredChapters.length === 0 && chapterSearchQuery.trim().length > 0" class="no-chapters-hint">
             <ion-icon name="document-text-outline" class="empty-chapter-icon"></ion-icon>
             <p class="empty-chapter-title">{{ (uiText$ | async)?.['no_matches_title'] || 'No chapters match' }}: "{{ chapterSearchQuery }}"</p>
           </div>
@@ -341,11 +367,23 @@ import { Book, Chapter } from '../../core/models/app-config.model';
       margin-bottom: 8px;
     }
 
+    .warning-icon {
+      color: var(--ion-color-primary);
+      opacity: 0.85;
+    }
+
     .empty-chapter-title {
       font-size: 1.05rem;
       font-weight: 700;
       color: var(--ion-text-color);
-      margin: 0 0 4px 0;
+      margin: 0 0 6px 0;
+    }
+
+    .empty-chapter-hint {
+      font-size: 0.9rem;
+      color: var(--ion-color-medium);
+      margin: 0 0 8px 0;
+      line-height: 1.45;
     }
   `]
 })
@@ -360,6 +398,10 @@ export class ChaptersPage implements OnInit, OnDestroy {
   public activeBook?: Book;
   public activeBookTitle = '';
   public isBookUnavailable = false;
+  public isLoadingChapters = false;
+  public chaptersLoadFailed = false;
+  private readonly LOADER_TIMEOUT_MS = 10000;
+  private chapterLoadSeq = 0;
   private currentLang = 'hi';
   private lastBookId = '';
   private uiTextSnapshot: Record<string, string> = {};
@@ -376,7 +418,9 @@ export class ChaptersPage implements OnInit, OnDestroy {
       searchOutline,
       micOutline,
       volumeHighOutline,
-      homeOutline
+      homeOutline,
+      cloudOfflineOutline,
+      refreshOutline
     });
   }
 
@@ -393,6 +437,8 @@ export class ChaptersPage implements OnInit, OnDestroy {
       if (bookId !== this.lastBookId) {
         this.lastBookId = bookId;
         this.chapterSearchQuery = '';
+        this.isLoadingChapters = false;
+        this.chaptersLoadFailed = false;
       }
       if (!bookId || !books) return;
 
@@ -401,10 +447,17 @@ export class ChaptersPage implements OnInit, OnDestroy {
         this.isBookUnavailable = false;
         this.activeBookTitle = this.localize(this.activeBook.title);
         if (!this.activeBook.chapters || this.activeBook.chapters.length === 0) {
-          this.dataService.ensureBookChaptersLoaded(this.activeBook.id).catch(() => {});
+          if (!this.isLoadingChapters && !this.chaptersLoadFailed) {
+            this.loadChaptersWithTimeout(this.activeBook.id, false);
+          }
+        } else {
+          this.isLoadingChapters = false;
+          this.chaptersLoadFailed = false;
         }
       } else {
         this.isBookUnavailable = true;
+        this.isLoadingChapters = false;
+        this.chaptersLoadFailed = false;
         this.activeBookTitle = '';
       }
     });
@@ -534,7 +587,40 @@ export class ChaptersPage implements OnInit, OnDestroy {
     return chapter.id;
   }
 
+  private async loadChaptersWithTimeout(bookId: string, forceRefresh: boolean): Promise<void> {
+    const seq = ++this.chapterLoadSeq;
+    this.isLoadingChapters = true;
+    this.chaptersLoadFailed = false;
+
+    const timeoutToken = Symbol('timeout');
+    let timerId: ReturnType<typeof setTimeout> | undefined;
+    try {
+      const result = await Promise.race<Chapter[] | typeof timeoutToken>([
+        this.dataService.ensureBookChaptersLoaded(bookId, forceRefresh).catch(() => []),
+        new Promise<typeof timeoutToken>(resolve => {
+          timerId = setTimeout(() => resolve(timeoutToken), this.LOADER_TIMEOUT_MS);
+        })
+      ]);
+
+      if (seq !== this.chapterLoadSeq) return;
+      this.isLoadingChapters = false;
+      if (result === timeoutToken || !Array.isArray(result) || result.length === 0) {
+        this.chaptersLoadFailed = true;
+      } else {
+        this.chaptersLoadFailed = false;
+      }
+    } finally {
+      if (timerId !== undefined) clearTimeout(timerId);
+    }
+  }
+
+  public retryLoadChapters(): void {
+    if (!this.activeBook) return;
+    this.loadChaptersWithTimeout(this.activeBook.id, true);
+  }
+
   ngOnDestroy(): void {
+    this.chapterLoadSeq++;
     this.routeSub?.unsubscribe();
   }
 }
