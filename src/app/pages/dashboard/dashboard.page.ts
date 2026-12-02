@@ -685,14 +685,15 @@ export class DashboardPage implements OnInit, OnDestroy {
     this.uiSub = this.dataService.uiText$.subscribe(ui => {
       this.uiTextSnapshot = ui || {};
     });
-    this.adsSub = this.dataService.activeAdvertisements$.subscribe(ads => {
-      this.visibleAds = (ads || [])
-        .map(ad => ({
+    this.adsSub = this.dataService.activeAdvertisements$.subscribe(async ads => {
+      const resolvedSlides = await Promise.all(
+        (ads || []).map(async ad => ({
           ad,
-          src: this.dataService.resolveAdImageUrl(ad, false),
+          src: await this.dataService.resolveOfflineOrRemoteAdImageUrl(ad),
           triedFallback: false
         }))
-        .filter(slide => !!slide.src);
+      );
+      this.visibleAds = resolvedSlides.filter(slide => !!slide.src);
 
       this.currentAdIndex = 0;
       this.restartAdCarousel();
