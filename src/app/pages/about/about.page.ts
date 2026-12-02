@@ -38,7 +38,7 @@ import { SecurityUtil } from '../../core/utils/security.util';
           <!-- Tinted Hero Header Band -->
           <div class="about-hero-band">
             <div class="about-logo-frame" *ngIf="vm.logoUrl">
-              <img [src]="vm.logoUrl" alt="App Logo" class="about-logo" />
+              <img [src]="vm.logoUrl" (error)="onLogoError($event)" alt="App Logo" class="about-logo" />
             </div>
             <h1 class="about-title">{{ vm.appName }}</h1>
             <div class="about-accent-divider">
@@ -385,6 +385,15 @@ export class AboutPage {
 
   constructor() {
     addIcons({ chatboxEllipsesOutline, mailOutline, globeOutline, sparklesOutline });
+  }
+
+  private readonly fallbackLogo = 'assets/images/logo.png';
+
+  public onLogoError(event: Event): void {
+    const img = event.target as HTMLImageElement | null;
+    if (img && !img.src.endsWith(this.fallbackLogo)) {
+      img.src = this.fallbackLogo;
+    }
   }
 
   public openFeedbackForm(url: string): void {
