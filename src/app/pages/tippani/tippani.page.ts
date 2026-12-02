@@ -57,7 +57,7 @@ interface SelectedDateEventView {
 }
 
 @Component({
-  selector: 'app-tippani',
+  selector: 'app-calender',
   standalone: true,
   imports: [
     CommonModule,
@@ -70,8 +70,8 @@ interface SelectedDateEventView {
   template: `
     <app-header></app-header>
 
-    <ion-content [scrollY]="false" class="tippani-page-content">
-      <div class="tippani-split-container">
+    <ion-content [scrollY]="false" class="calender-page-content">
+      <div class="calender-split-container">
         <!-- TOP 60%: Annual Gregorian + Optional Hindu Calendar -->
         <section class="calendar-top-section">
           <!-- Month / Year Bar + Today Button -->
@@ -248,11 +248,11 @@ interface SelectedDateEventView {
     </ion-content>
   `,
   styles: [`
-    .tippani-page-content {
+    .calender-page-content {
       --background: var(--ion-background-color, #fffdf9);
     }
 
-    .tippani-split-container {
+    .calender-split-container {
       height: 100%;
       width: 100%;
       max-width: 960px;
@@ -717,7 +717,7 @@ interface SelectedDateEventView {
     }
   `]
 })
-export class TippaniPage implements OnInit, OnDestroy {
+export class CalenderPage implements OnInit, OnDestroy {
   private router = inject(Router);
   private dataService = inject(DataService);
   private storageService = inject(StorageService);
