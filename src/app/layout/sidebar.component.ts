@@ -94,8 +94,8 @@ import { FooterComponent } from './footer.component';
           *ngIf="(calendarEnabled$ | async) !== false"
           button
           detail="false"
-          [class.active-menu-item]="(activePath$ | async) === '/tippani'"
-          (click)="navigateTo(['/tippani'])">
+          [class.active-menu-item]="(activePath$ | async) === '/calender'"
+          (click)="navigateTo(['/calender'])">
           <ion-icon slot="start" name="calendar-outline" class="nav-icon"></ion-icon>
           <ion-label class="ion-text-wrap">{{ (uiText$ | async)?.['nav_tippani'] || 'Calendar' }}</ion-label>
         </ion-item>
