@@ -365,7 +365,7 @@ export class LoginComponent implements OnInit, OnDestroy {
         'Unable to reach server. Please check your internet connection and try again.'
       );
     }
-    return fallbackMsg || 'Unable to login. Please verify your details.';
+    return uiText?.['login_err_generic'] || fallbackMsg || 'Unable to login. Please verify your details.';
   }
 
   private async showTerminateOtherSessionsAlert(uiText: Record<string, string> | null): Promise<void> {
