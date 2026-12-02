@@ -1179,10 +1179,10 @@ export class TippaniPage implements OnInit, OnDestroy {
 
   private getLocalizedPaksha(pakshaNorm: string): string {
     if (pakshaNorm === 'shukla') {
-      return this.uiTextSnapshot['paksha_shukla'] || (this.currentLang === 'hi' ? 'शुक्ल पक्ष' : this.currentLang === 'gu' ? 'સુદ' : 'Shukla Paksha');
+      return this.uiTextSnapshot['paksha_shukla'] || '';
     }
     if (pakshaNorm === 'krishna') {
-      return this.uiTextSnapshot['paksha_krishna'] || (this.currentLang === 'hi' ? 'कृष्ण पक्ष' : this.currentLang === 'gu' ? 'વદ' : 'Krishna Paksha');
+      return this.uiTextSnapshot['paksha_krishna'] || '';
     }
     return '';
   }
@@ -1190,9 +1190,9 @@ export class TippaniPage implements OnInit, OnDestroy {
   private buildCompactTithi(hinduFull: string, pakshaNorm: string): string {
     if (!hinduFull) return '';
     const prefix = pakshaNorm === 'shukla'
-      ? (this.currentLang === 'hi' ? 'शु.' : this.currentLang === 'gu' ? 'સુદ ' : 'S.')
+      ? (this.uiTextSnapshot['paksha_shukla_short'] || '')
       : pakshaNorm === 'krishna'
-        ? (this.currentLang === 'hi' ? 'कृ.' : this.currentLang === 'gu' ? 'વદ ' : 'K.')
+        ? (this.uiTextSnapshot['paksha_krishna_short'] || '')
         : '';
     const trimmed = hinduFull.length > 7 ? `${hinduFull.slice(0, 6)}…` : hinduFull;
     return `${prefix}${trimmed}`;
