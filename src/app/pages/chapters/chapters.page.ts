@@ -60,7 +60,7 @@ import { Book, Chapter } from '../../core/models/app-config.model';
       <!-- Fallback when book is hidden or invalid -->
       <div class="no-chapters-hint" *ngIf="isBookUnavailable">
         <ion-icon name="book-outline" class="empty-chapter-icon"></ion-icon>
-        <p class="empty-chapter-title">{{ (uiText$ | async)?.['chapter_unavailable'] || 'This book is currently unavailable.' }}</p>
+        <p class="empty-chapter-title">{{ (uiText$ | async)?.['book_unavailable'] || (uiText$ | async)?.['chapter_unavailable'] || 'Currently unavailable.' }}</p>
         <ion-button fill="outline" color="primary" class="ion-margin-top" (click)="goToDashboard()">
           <ion-icon slot="start" name="home-outline"></ion-icon>
           {{ (uiText$ | async)?.['nav_dashboard'] || 'Back to Library' }}
@@ -104,7 +104,7 @@ import { Book, Chapter } from '../../core/models/app-config.model';
         <!-- Borderless Branded Loader (Max 10s Timeout) -->
         <app-branded-loader
           *ngIf="isLoadingChapters && activeBook.chapters.length === 0"
-          [message]="(uiText$ | async)?.['loading_text'] || 'Loading chapters...'">
+          [message]="(uiText$ | async)?.['loading_text'] || 'Loading...'">
         </app-branded-loader>
 
         <!-- Offline / Timeout Error State with Retry -->
@@ -156,7 +156,7 @@ import { Book, Chapter } from '../../core/models/app-config.model';
           <!-- Search Empty State (Only when user actually searched) -->
           <div *ngIf="filteredChapters.length === 0 && chapterSearchQuery.trim().length > 0" class="no-chapters-hint">
             <ion-icon name="document-text-outline" class="empty-chapter-icon"></ion-icon>
-            <p class="empty-chapter-title">{{ (uiText$ | async)?.['no_matches_title'] || 'No chapters match' }}: "{{ chapterSearchQuery }}"</p>
+            <p class="empty-chapter-title">{{ (uiText$ | async)?.['no_chapters_match'] || (uiText$ | async)?.['no_matches_title'] || 'No matches found' }}: "{{ chapterSearchQuery }}"</p>
           </div>
         </ion-list>
       </div>
@@ -489,42 +489,16 @@ export class ChaptersPage implements OnInit, OnDestroy {
   }
 
   public getChapterSearchPlaceholder(): string {
-    if (this.uiTextSnapshot['search_chapters_placeholder']) {
-      return this.uiTextSnapshot['search_chapters_placeholder'];
-    }
-    const map: Record<string, string> = {
-      hi: 'अध्याय खोजें...',
-      gu: 'પ્રકરણ શોધો...',
-      mr: 'धडा शोधा...',
-      en: 'Search chapters by name or number...'
-    };
-    return map[this.currentLang] || 'Search chapters...';
+    return this.uiTextSnapshot['search_chapters_placeholder'] || 'Search...';
   }
 
   public getChaptersSectionTitle(): string {
-    if (this.uiTextSnapshot['chapters_label']) {
-      return this.uiTextSnapshot['chapters_label'];
-    }
-    const map: Record<string, string> = {
-      hi: 'अध्याय सूची',
-      gu: 'પ્રકરણોની યાદી',
-      mr: 'अध्याय यादी',
-      en: 'Chapters'
-    };
-    return map[this.currentLang] || 'Chapters';
+    return this.uiTextSnapshot['chapters_section_title'] || this.uiTextSnapshot['chapters_label'] || '';
   }
 
   public getChaptersCountLabel(count: number): string {
-    if (this.uiTextSnapshot['chapters_label']) {
-      return `${count} ${this.uiTextSnapshot['chapters_label']}`;
-    }
-    const map: Record<string, string> = {
-      hi: `${count} अध्याय`,
-      gu: `${count} પ્રકરણો`,
-      mr: `${count} अध्याय`,
-      en: `${count} Chapters`
-    };
-    return map[this.currentLang] || `${count} Chapters`;
+    const label = this.uiTextSnapshot['chapters_label'] || '';
+    return label ? `${count} ${label}` : `${count}`;
   }
 
   public hasRecordedAudio(chapter: Chapter): boolean {
@@ -539,30 +513,9 @@ export class ChaptersPage implements OnInit, OnDestroy {
   }
 
   public getAudioBadgeLabel(chapter: Chapter): string {
-    const isAudio = this.hasRecordedAudio(chapter);
-    if (isAudio) {
-      if (this.uiTextSnapshot['audio_playing_recorded']) {
-        return this.uiTextSnapshot['audio_playing_recorded'];
-      }
-      const audioMap: Record<string, string> = {
-        hi: 'ऑडियो उपलब्ध',
-        gu: 'ઓડિયો ઉપલબ્ધ',
-        mr: 'ऑडिओ उपलब्ध',
-        en: 'Recorded Audio'
-      };
-      return audioMap[this.currentLang] || 'Recorded Audio';
-    } else {
-      if (this.uiTextSnapshot['audio_playing_tts']) {
-        return this.uiTextSnapshot['audio_playing_tts'];
-      }
-      const ttsMap: Record<string, string> = {
-        hi: 'वाचन (TTS) उपलब्ध',
-        gu: 'વાંચન (TTS) ઉપલબ્ધ',
-        mr: 'वाचन (TTS) उपलब्ध',
-        en: 'Voice Reader (TTS)'
-      };
-      return ttsMap[this.currentLang] || 'Voice Reader (TTS)';
-    }
+    return this.hasRecordedAudio(chapter)
+      ? (this.uiTextSnapshot['audio_playing_recorded'] || 'Recorded Audio')
+      : (this.uiTextSnapshot['audio_playing_tts'] || 'TTS');
   }
 
   public getCoverWatermarkUrl(book: Book): string {
