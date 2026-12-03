@@ -185,7 +185,7 @@ import { FontSizeScale, SupportedLanguage } from '../core/models/app-config.mode
   styles: [`
     .main-header-toolbar {
       --min-height: 56px;
-      padding: 0 4px;
+      padding: var(--ion-safe-area-top, env(safe-area-inset-top, 0px)) 4px 0;
     }
     ion-title.header-dynamic-title {
       padding: 0 4px;
