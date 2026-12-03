@@ -210,7 +210,7 @@ jobs:
                   '            WindowManager.LayoutParams.FLAG_SECURE,\n'
                   '            WindowManager.LayoutParams.FLAG_SECURE\n'
                   '        );\n'
-                  f'        int barColor = Color.parseColor("{primary_hex}");\n'
+                  f'        int barColor = Color.parseColor({chr(34)}{primary_hex}{chr(34)});\n'
                   '        getWindow().setStatusBarColor(barColor);\n'
                   '        getWindow().setNavigationBarColor(barColor);\n'
                   '        WindowInsetsControllerCompat controller =\n'
