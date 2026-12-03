@@ -31,14 +31,14 @@ on:
         default: 'https://cdn.jsdelivr.net/gh/shreeg-sg/pushtiprakash-media@main/src/assets/images/logo.png'
         type: string
       build_version:
-        description: 'Semantic Version Name (e.g., 1.0.0)'
+        description: 'Semantic Version Name (e.g., 2026.12.2)'
         required: true
-        default: '2026.11.0'
+        default: '2026.12.2'
         type: string
       version_code:
         description: 'Google Play Integer Version Code (e.g., 1, 2, 3...)'
         required: true
-        default: '2'
+        default: '3'
         type: string
       allow_adhoc_signing:
         description: 'Allow temporary self-signed keystore when GitHub Secrets are not set (Debug/Test ONLY)'
@@ -66,6 +66,15 @@ jobs:
         with:
           distribution: 'temurin'
           java-version: '17'
+
+      - name: Install Android SDK Platform 36 and Build Tools
+        run: |
+          SDKMANAGER="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
+          if [ ! -x "$SDKMANAGER" ]; then
+            SDKMANAGER=$(find "$ANDROID_HOME" -name sdkmanager -type f 2>/dev/null | head -n 1)
+          fi
+          yes | "$SDKMANAGER" --licenses >/dev/null 2>&1 || true
+          "$SDKMANAGER" "platforms;android-36" "build-tools;36.0.0"
 
       - name: Install NPM Dependencies
         run: npm ci || npm install --no-audit --no-fund
@@ -182,7 +191,7 @@ jobs:
                       f.write(ma)
           "
 
-      - name: Stamp Application ID, Version Code & Name in build.gradle
+      - name: Stamp SDK Versions (minSdk 24, targetSdk/compileSdk 36), App ID & Version in Gradle
         env:
           APP_ID: ${{ inputs.app_id }}
           VERSION_CODE: ${{ inputs.version_code }}
@@ -190,6 +199,29 @@ jobs:
         run: |
           node -e '
             const fs = require("fs");
+
+            // 1. Update android/variables.gradle -> minSdkVersion 24, compileSdkVersion 36, targetSdkVersion 36
+            const varsPath = "android/variables.gradle";
+            if (fs.existsSync(varsPath)) {
+              let vars = fs.readFileSync(varsPath, "utf8");
+              vars = vars.replace(/minSdkVersion\s*=\s*\d+/g, "minSdkVersion = 24");
+              vars = vars.replace(/compileSdkVersion\s*=\s*\d+/g, "compileSdkVersion = 36");
+              vars = vars.replace(/targetSdkVersion\s*=\s*\d+/g, "targetSdkVersion = 36");
+              fs.writeFileSync(varsPath, vars, "utf8");
+              console.log("Updated android/variables.gradle:\n" + vars);
+            }
+
+            // 2. Suppress AGP unsupported compileSdk warning for API 36 in android/gradle.properties
+            const propsPath = "android/gradle.properties";
+            let props = fs.existsSync(propsPath) ? fs.readFileSync(propsPath, "utf8") : "";
+            if (!props.includes("android.suppressUnsupportedCompileSdk")) {
+              props = props.trimEnd() + "\nandroid.suppressUnsupportedCompileSdk=36\n";
+            } else {
+              props = props.replace(/android\.suppressUnsupportedCompileSdk\s*=.*/g, "android.suppressUnsupportedCompileSdk=36");
+            }
+            fs.writeFileSync(propsPath, props, "utf8");
+
+            // 3. Stamp applicationId, versionCode, versionName (and any literal SDK overrides) in android/app/build.gradle
             const path = "android/app/build.gradle";
             if (fs.existsSync(path)) {
               let content = fs.readFileSync(path, "utf8");
@@ -199,8 +231,11 @@ jobs:
               content = content.replace(/applicationId\s+"[^"]*"/g, `applicationId "${appId}"`);
               content = content.replace(/versionCode\s+\d+/g, `versionCode ${vCode}`);
               content = content.replace(/versionName\s+"[^"]*"/g, `versionName "${vName}"`);
+              content = content.replace(/minSdkVersion\s+\d+/g, "minSdkVersion 24");
+              content = content.replace(/compileSdkVersion\s+\d+/g, "compileSdkVersion 36");
+              content = content.replace(/targetSdkVersion\s+\d+/g, "targetSdkVersion 36");
               fs.writeFileSync(path, content, "utf8");
-              console.log(`Updated build.gradle: applicationId=${appId}, versionCode=${vCode}, versionName=${vName}`);
+              console.log(`Updated build.gradle: applicationId=${appId}, versionCode=${vCode}, versionName=${vName}, minSdk=24, targetSdk/compileSdk=36`);
             }
           '
 
@@ -330,4 +365,3 @@ jobs:
           name: ${{ inputs.client_key }}-signed-aab-v${{ inputs.build_version }}
           path: android/app/build/outputs/bundle/release/app-release-signed.aab
           retention-days: 14
-
