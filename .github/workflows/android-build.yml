@@ -175,20 +175,67 @@ jobs:
                   with open(manifest_path, 'w', encoding='utf-8') as f:
                       f.write(mcontent)
 
+          primary_hex = '#8B2635'
+          if os.path.exists('src/assets/mock/app_identity.json'):
+              try:
+                  import json as _json
+                  _id = _json.load(open('src/assets/mock/app_identity.json', encoding='utf-8'))
+                  _p = ((_id.get('theme') or {}).get('primary') or '').strip()
+                  if re.match(r'^#[0-9a-fA-F]{6}$', _p):
+                      primary_hex = _p
+              except Exception:
+                  pass
+
           for ma_path in glob.glob('android/app/src/main/java/**/MainActivity.java', recursive=True):
               with open(ma_path, 'r', encoding='utf-8') as f:
                   ma = f.read()
-              if 'FLAG_SECURE' not in ma:
-                  if 'import android.os.Bundle;' not in ma:
-                      ma = ma.replace('import com.getcapacitor.BridgeActivity;', 'import android.os.Bundle;\nimport android.view.WindowManager;\nimport com.getcapacitor.BridgeActivity;')
-                  elif 'import android.view.WindowManager;' not in ma:
-                      ma = ma.replace('import android.os.Bundle;', 'import android.os.Bundle;\nimport android.view.WindowManager;')
-                  if 'onCreate(' in ma:
-                      ma = re.sub(r'(super\.onCreate\([^)]*\);)', r'\1\n        getWindow().setFlags(WindowManager.LayoutParams.FLAG_SECURE, WindowManager.LayoutParams.FLAG_SECURE);', ma)
-                  else:
-                      ma = ma.replace('BridgeActivity {', 'BridgeActivity {\n    @Override\n    public void onCreate(Bundle savedInstanceState) {\n        super.onCreate(savedInstanceState);\n        getWindow().setFlags(WindowManager.LayoutParams.FLAG_SECURE, WindowManager.LayoutParams.FLAG_SECURE);\n    }\n')
-                  with open(ma_path, 'w', encoding='utf-8') as f:
-                      f.write(ma)
+              pkg_match = re.search(r'^package\s+[^;]+;', ma, re.MULTILINE)
+              pkg_line = pkg_match.group(0) if pkg_match else f'package {app_id};'
+              ma_new = (
+                  f'{pkg_line}\n\n'
+                  'import android.graphics.Color;\n'
+                  'import android.os.Bundle;\n'
+                  'import android.view.View;\n'
+                  'import android.view.WindowManager;\n'
+                  'import androidx.core.graphics.Insets;\n'
+                  'import androidx.core.view.ViewCompat;\n'
+                  'import androidx.core.view.WindowInsetsCompat;\n'
+                  'import androidx.core.view.WindowInsetsControllerCompat;\n'
+                  'import com.getcapacitor.BridgeActivity;\n\n'
+                  'public class MainActivity extends BridgeActivity {\n'
+                  '    @Override\n'
+                  '    public void onCreate(Bundle savedInstanceState) {\n'
+                  '        super.onCreate(savedInstanceState);\n'
+                  '        getWindow().setFlags(\n'
+                  '            WindowManager.LayoutParams.FLAG_SECURE,\n'
+                  '            WindowManager.LayoutParams.FLAG_SECURE\n'
+                  '        );\n'
+                  f'        int barColor = Color.parseColor("{primary_hex}");\n'
+                  '        getWindow().setStatusBarColor(barColor);\n'
+                  '        getWindow().setNavigationBarColor(barColor);\n'
+                  '        WindowInsetsControllerCompat controller =\n'
+                  '            new WindowInsetsControllerCompat(getWindow(), getWindow().getDecorView());\n'
+                  '        controller.setAppearanceLightStatusBars(false);\n'
+                  '        controller.setAppearanceLightNavigationBars(false);\n'
+                  '        View contentView = findViewById(android.R.id.content);\n'
+                  '        if (contentView != null) {\n'
+                  '            contentView.setBackgroundColor(barColor);\n'
+                  '            ViewCompat.setOnApplyWindowInsetsListener(contentView, (v, windowInsets) -> {\n'
+                  '                Insets bars = windowInsets.getInsets(\n'
+                  '                    WindowInsetsCompat.Type.systemBars() | WindowInsetsCompat.Type.displayCutout()\n'
+                  '                );\n'
+                  '                Insets ime = windowInsets.getInsets(WindowInsetsCompat.Type.ime());\n'
+                  '                int bottomInset = Math.max(bars.bottom, ime.bottom);\n'
+                  '                v.setPadding(bars.left, bars.top, bars.right, bottomInset);\n'
+                  '                return WindowInsetsCompat.CONSUMED;\n'
+                  '            });\n'
+                  '            ViewCompat.requestApplyInsets(contentView);\n'
+                  '        }\n'
+                  '    }\n'
+                  '}\n'
+              )
+              with open(ma_path, 'w', encoding='utf-8') as f:
+                  f.write(ma_new)
           "
 
       - name: Stamp SDK Versions (minSdk 24, targetSdk/compileSdk 36), App ID & Version in Gradle
