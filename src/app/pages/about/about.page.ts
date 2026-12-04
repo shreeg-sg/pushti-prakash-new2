@@ -51,13 +51,13 @@ import { SecurityUtil } from '../../core/utils/security.util';
           <ion-card-content class="about-content">
             <!-- Compact Styled Description Box -->
             <div class="about-description-box" *ngIf="vm.description">
-              <p class="about-description">{{ vm.description }}</p>
+              <p class="about-description" [innerHTML]="vm.description"></p>
             </div>
 
             <!-- Optional Credits Section (Shown only if about_info.credits is provided) -->
             <div class="about-credits-box" *ngIf="vm.creditsText || vm.creditsList.length > 0">
               <h2 class="about-credits-heading">{{ vm.creditsHeading }}</h2>
-              <p class="about-credits-text" *ngIf="vm.creditsText">{{ vm.creditsText }}</p>
+              <p class="about-credits-text" *ngIf="vm.creditsText" [innerHTML]="vm.creditsText"></p>
               <div class="about-credits-list" *ngIf="vm.creditsList.length > 0">
                 <div class="credit-row" *ngFor="let item of vm.creditsList">
                   <span class="credit-role" *ngIf="item.role">{{ item.role }}</span>
@@ -348,7 +348,7 @@ export class AboutPage {
       const creditsList: Array<{ role?: string; name: string }> = [];
 
       if (typeof rawCredits === 'string') {
-        creditsText = rawCredits.trim();
+        creditsText = SecurityUtil.sanitizeSafeHtml(rawCredits.trim());
       } else if (Array.isArray(rawCredits)) {
         for (const entry of rawCredits) {
           if (typeof entry === 'string' && entry.trim()) {
@@ -362,7 +362,7 @@ export class AboutPage {
           }
         }
       } else if (rawCredits && typeof rawCredits === 'object') {
-        creditsText = this.dataService.localizeField(rawCredits, lang).trim();
+        creditsText = SecurityUtil.sanitizeSafeHtml(this.dataService.localizeField(rawCredits, lang).trim());
       }
 
       return {
@@ -370,7 +370,9 @@ export class AboutPage {
         appName:
           this.dataService.localizeField(cfg.app_identity.appName, lang) ||
           cfg.app_identity.defaultAppName,
-        description: this.dataService.localizeField(cfg.about_info?.description, lang),
+        description: SecurityUtil.sanitizeSafeHtml(
+          this.dataService.localizeField(cfg.about_info?.description, lang)
+        ),
         creditsHeading: uiText['about_credits_heading'] || 'Credits',
         creditsText,
         creditsList,
